@@ -1,0 +1,88 @@
+# Estimmo — estimateur de prix immobilier (DVF + DPE)
+
+Estimation du prix de vente d'une maison ou d'un appartement ancien à partir de son adresse et de
+quelques caractéristiques, fondée sur les **ventes réelles DVF** enrichies du **DPE de l'ADEME**.
+Spécification complète : [docs/SPEC_estimateur_immobilier_DVF.md](docs/SPEC_estimateur_immobilier_DVF.md).
+
+> Ce n'est pas une expertise : l'outil ne voit ni la vue, ni l'état, ni les nuisances, ni l'étage.
+
+## Ce que fait l'application
+
+1. **Adresse** géocodée par la Géoplateforme IGN (lat/lon, code INSEE, identifiant BAN).
+   Si des DPE existent à cette adresse, l'app propose « Est-ce votre logement ? » pour pré-remplir.
+2. **Chargement du secteur à la demande** : DVF géolocalisées de la commune (puis des communes
+   voisines jusqu'à ~2 000 ventes) sur les 5 dernières années publiées, DPE ADEME autour du point.
+3. **Nettoyage** (§2.4) : ventes d'un seul logement (dépendances tolérées), filtres prix/surface,
+   outliers P1/P99 et 4 MAD par commune × type, terrain sommé sur les parcelles.
+4. **Rapprochement DVF ↔ DPE** (§2.3) : rayon 30 m (appartement) / 50 m (maison), même type,
+   surface ±10 %, DPE dans les 18 mois avant la vente. Taux mesuré et affiché.
+5. **Niveau 0 — comparables** (§3.1) : rayon croissant 300 m → 5 km, 24 mois, indice de prix
+   local trimestriel lissé, médiane pondérée (distance, surface, ancienneté).
+6. **Niveau 1 — LightGBM quantile** (§3.2) sur log(prix/m²) : coordonnées + rotations, « prix du
+   quartier » (k plus proches ventes **antérieures**, hors bien lui-même), bien, DPE, date.
+7. **Validation temporelle** (§3.3) sur les 6 derniers mois : MdAPE, % à ±10/20 %, couverture de la
+   fourchette, par segment et sur les seules ventes avec DPE. Le ML n'est retenu que s'il gagne
+   ≥ 1 pt de MdAPE de façon stable ; sinon les comparables restent la méthode, et le ML sert
+   seulement à ajuster l'effet DPE/chauffage.
+8. **Fourchette à 80 %** calibrée par prédiction conforme (CQR), **SHAP** (TreeSHAP natif LightGBM),
+   indice de confiance, évolution du prix/m² local.
+
+Contraintes DVF (§6) : comparables affichés au carreau H3 (~0,1 km²), sans adresse, valeurs arrondies ;
+pas d'export ; `noindex` (meta dans l'app Streamlit, en-tête `X-Robots-Tag` + `robots.txt` sur l'API).
+Le journal d'estimation ne contient ni adresse ni position précise (carreau H3 résolution 6).
+
+## Lancer en local
+
+```bash
+uv sync                      # ou : pip install -r requirements.txt
+uv run streamlit run app/streamlit_app.py
+uv run pytest                # tests hors réseau (données synthétiques)
+```
+
+API FastAPI (optionnelle) :
+
+```bash
+uv sync --extra api
+uv run uvicorn estimateur_dvf.api.main:app --reload   # /geocode, /estimate, /comparables
+```
+
+Batch sur un département (phases 0-1 : parquet partitionné + validation temporelle) :
+
+```bash
+uv run python -m estimateur_dvf.batch --dep 35 --out data
+```
+
+## Déploiement Streamlit Community Cloud
+
+- Dépôt : ce repo, branche `main`
+- Fichier principal : `app/streamlit_app.py`
+- Dépendances : `requirements.txt` (Python 3.12 conseillé)
+
+## Structure
+
+```
+src/estimateur_dvf/
+├── ingestion/    # DVF (commune / département), DPE ADEME, géocodage IGN
+├── cleaning/     # règles §2.4
+├── matching/     # rapprochement DVF↔DPE §2.3
+├── features/     # variables §3.2
+├── models/       # comparables.py, gbm.py, intervals.py, price_index.py
+├── evaluation/   # validation temporelle, métriques §3.3
+├── api/          # FastAPI
+├── pipeline.py   # orchestration à la demande (app / API)
+└── batch.py      # pipeline départemental
+app/streamlit_app.py
+tests/
+```
+
+## Limites connues
+
+- Les modèles sont entraînés **à la demande, par secteur** (pas de modèle national) : adapté à
+  Streamlit Cloud, mais la première estimation d'un secteur prend 15-40 s.
+- Le rapprochement DPE n'utilise que les DPE proches du bien (API ADEME, 10 000 au plus) ; à
+  l'échelle nationale, passer par l'export complet ADEME ou la BDNB.
+- DVF arrive avec plusieurs mois de retard : les prix sont actualisés au dernier trimestre connu,
+  pas à la date du jour.
+- L'effet du DPE/chauffage est une **association** statistique, pas l'effet d'une rénovation.
+
+Sources : DVF (DGFiP / Etalab), DPE (ADEME, licence Etalab), Géoplateforme (IGN), geo.api.gouv.fr.
