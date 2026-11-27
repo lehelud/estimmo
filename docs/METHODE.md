@@ -1,0 +1,175 @@
+# Méthode de calcul
+
+Cette page décrit exactement ce que fait l'application, de l'adresse saisie jusqu'au prix affiché.
+Les valeurs numériques sont celles du code (`src/estimateur_dvf/config.py`).
+
+## 1. Données utilisées
+
+| Source | Ce qu'on en tire |
+|---|---|
+| **DVF géolocalisées** (DGFiP / Etalab) | Ventes réelles : date, prix, type, surface bâtie, pièces, terrain, position de la parcelle |
+| **DPE logements existants** (ADEME, depuis juillet 2021) | Classe énergie, énergie et type de chauffage, période de construction, surface habitable |
+| **Géoplateforme IGN** | Adresse → coordonnées, code commune, identifiant BAN |
+
+DVF ne contient ni le chauffage, ni le DPE, ni l'étage, ni l'état du logement. Le DPE est rattaché
+aux ventes par rapprochement (§4). Les départements 57, 67, 68 et 976 sont absents de DVF.
+
+## 2. Secteur chargé
+
+Pour chaque adresse, l'application télécharge les **5 dernières années DVF publiées** :
+
+1. de la commune du bien ;
+2. puis des communes voisines les plus proches (centre à moins de 15 km, par paquets de 3,
+   13 communes au plus), **jusqu'à disposer d'environ 2 000 ventes exploitables**.
+
+En ville, la commune suffit. À la campagne, le secteur s'étend aux communes voisines.
+Au-delà de 25 000 ventes, on garde les 25 000 plus proches du bien.
+
+## 3. Nettoyage des ventes
+
+- seules les mutations de type **« Vente »** sont gardées ;
+- une mutation doit contenir **un seul logement** (maison ou appartement). Les caves, garages et
+  parkings vendus avec sont tolérés (variable « dépendance »). Les ventes en bloc de plusieurs
+  logements et les ventes incluant un local professionnel sont exclues, car leur prix n'est pas
+  attribuable à un logement ;
+- le terrain d'une maison est la somme des surfaces des parcelles de la mutation ;
+- sont exclus : prix < 10 000 €, surface < 9 m² ou > 1 000 m², prix/m² < 200 € ou > 30 000 € ;
+- **valeurs aberrantes** : par commune et type (si au moins 20 ventes), on retire les prix/m² hors
+  de l'intervalle [P1 ; P99] ou à plus de 4 écarts absolus médians (sur le log) de la médiane.
+
+## 4. Rapprochement DVF ↔ DPE
+
+DVF n'a pas d'identifiant d'adresse. Une vente reçoit le DPE qui remplit **toutes** ces conditions :
+
+- DPE situé à moins de **30 m** (appartement) ou **50 m** (maison) du point DVF. DVF place la vente
+  au centre de la parcelle, le DPE à l'adresse : l'écart est plus grand pour une maison ;
+- même type de bien ;
+- surface DPE à **±10 %** de la surface DVF ;
+- DPE établi dans les **18 mois avant la vente** (tolérance d'un mois après).
+
+S'il reste plusieurs candidats (immeuble), on garde celui dont la surface est la plus proche :
+la surface joue le rôle de « code-barres ». Sinon la vente reste sans DPE. Le taux de
+rapprochement obtenu est affiché dans l'onglet *Fiabilité*.
+
+## 5. Indice de prix local
+
+Les ventes ont jusqu'à 5 ans : il faut les **actualiser**. Pour chaque type de bien :
+
+1. médiane trimestrielle de $\ln(\text{prix/m}^2)$ (trimestres d'au moins 6 ventes ; si le type
+   compte moins de 48 ventes, on utilise maisons et appartements ensemble) ;
+2. trimestres manquants interpolés, puis **moyenne mobile centrée sur 3 trimestres** ;
+3. indice ramené à 0 au **dernier trimestre DVF connu**.
+
+Prix/m² actualisé d'une vente du trimestre $q$ :
+$\;p^{act} = p \times e^{\,I_{ref} - I_q}$.
+
+DVF est publiée avec plusieurs mois de retard : les prix sont donc actualisés au dernier
+trimestre connu, **pas à la date du jour**.
+
+## 6. Niveau 0 : méthode des comparables
+
+C'est la méthode d'un agent immobilier.
+
+1. On cherche les ventes **du même type**, des **24 derniers mois**, dans un rayon croissant
+   **300 m → 500 m → 1 km → 2 km → 5 km**, jusqu'à en avoir au moins **10**. À défaut : tout le
+   secteur, puis 48 mois.
+2. Chaque vente $i$ reçoit un poids :
+
+$$
+w_i = \underbrace{e^{-(d_i / R)^2}}_{\text{distance}} \times
+\underbrace{e^{-|\ln(s_i / s)| / 0{,}35}}_{\text{écart de surface}} \times
+\underbrace{e^{-a_i / 18}}_{\text{ancienneté (mois)}}
+$$
+
+   avec $d_i$ la distance, $R$ le rayon retenu, $s_i$ et $s$ les surfaces de la vente et du bien,
+   $a_i$ l'âge de la vente en mois. On garde les **30 ventes les plus pondérées**.
+3. **Prix/m² estimé** = médiane pondérée des prix/m² actualisés.
+   **Prix** = prix/m² × surface du bien.
+4. Fourchette brute : quantiles pondérés 10 % et 90 % des prix/m² actualisés, élargie ou resserrée
+   par la calibration du §9.
+
+## 7. Niveau 1 : modèle LightGBM
+
+Un modèle de *gradient boosting* apprend $\ln(\text{prix/m}^2)$ à partir des ventes du secteur.
+
+| Famille | Variables |
+|---|---|
+| Localisation | latitude, longitude, 4 rotations des coordonnées (15°, 30°, 45°, 60°) |
+| Marché local | médiane du log prix/m² actualisé des **10 ventes antérieures les plus proches** du même type (le bien lui-même et les ventes postérieures sont exclus, pour ne pas « tricher ») ; distance à la 10e |
+| Bien | type, log surface, pièces, surface par pièce, log terrain (maison), dépendance |
+| DPE | classe énergie, énergie de chauffage, chauffage individuel/collectif, période de construction (vides si inconnues : le modèle les gère) |
+| Temps | date de vente en mois |
+
+Trois modèles sont entraînés (quantiles **10 %, 50 % et 90 %**, 500 arbres, 31 feuilles, taux
+d'apprentissage 0,04). La médiane donne le prix, les deux autres la fourchette.
+
+**Contributions (onglet « Ce qui fait le prix »)** : valeurs SHAP du modèle médian, converties en %
+($e^{\phi}-1$). Elles mesurent une **association**, pas un effet causal : un logement chauffé au
+fioul est souvent aussi plus ancien et plus rural.
+
+**Effet DPE / chauffage** : écart entre la prédiction avec les informations DPE saisies et la même
+prédiction avec ces informations inconnues.
+
+## 8. Choix de la méthode : validation temporelle
+
+Pour chaque secteur, on simule le passé :
+
+1. on se place **6 mois avant la dernière vente connue** ;
+2. comparables et modèle ne voient **que les ventes antérieures** (indice et « prix du quartier »
+   compris) ;
+3. on estime les ventes des 6 mois suivants (800 au plus) et on compare au prix réel.
+
+| Métrique | Définition |
+|---|---|
+| MdAPE | erreur absolue médiane, en % du prix réel |
+| % à ±10 % / ±20 % | part des ventes estimées à moins de 10 % / 20 % près |
+| Couverture 80 % | part des prix réels tombant dans la fourchette (cible : 80 %) |
+
+**Règle de décision** : LightGBM est retenu s'il réduit le MdAPE d'**au moins 1 point** et s'il fait
+mieux sur les maisons **et** sur les appartements (segments d'au moins 30 ventes). Sinon, les
+comparables restent la méthode, et le modèle sert seulement à corriger l'effet DPE/chauffage :
+$\text{prix} = \text{prix}_{\text{comparables}} \times (1 + \text{effet DPE})$.
+
+## 9. Fourchette à 80 % (prédiction conforme)
+
+Les quantiles bruts ne couvrent pas forcément 80 % des cas. Sur la moitié des ventes de test, on
+calcule l'erreur $E = \max(\ln \text{bas} - \ln y,\; \ln y - \ln \text{haut})$ et on prend son
+quantile à 80 % : c'est la marge $m$. La fourchette affichée est
+$[\text{bas} \times e^{-m} ;\; \text{haut} \times e^{m}]$. La couverture est ensuite mesurée sur
+l'autre moitié, qui n'a pas servi à la calibration.
+
+## 10. Indice de confiance
+
+$$
+\text{score} = 100 \times \min\!\left(1, \tfrac{n}{10}\right) \times f(R) \times
+\operatorname{clip}\!\left(1{,}2 - \tfrac{\text{haut} - \text{bas}}{\text{prix}},\; 0{,}2,\; 1\right)
+$$
+
+avec $n$ le nombre de comparables et $f(R)$ = 1 ; 0,95 ; 0,85 ; 0,7 ; 0,55 pour un rayon de
+300 m ; 500 m ; 1 km ; 2 km ; 5 km (0,4 au-delà). **Élevée** ≥ 70, **Moyenne** ≥ 40, sinon
+**Faible**. Un bien de plus de 250 m² ou avec plus de 5 000 m² de terrain est signalé atypique.
+
+## 11. Tendances récentes
+
+Calculées sur les ventes à moins de 1,5 km du bien (tout le secteur s'il y en a trop peu) :
+
+- **prix/m² médian** des 12 derniers mois comparé aux 12 mois précédents (prix bruts, non actualisés) ;
+- **nombre de ventes** sur les mêmes périodes ;
+- **évolution de l'indice lissé** sur 1 an et 3 ans (tout le secteur) ;
+- **part des passoires énergétiques** (DPE F ou G) parmi les ventes rapprochées d'un DPE, et écart de
+  prix/m² médian avec les logements classés A à D (association brute, non corrigée de l'âge
+  ou de la localisation).
+
+## 12. Confidentialité (CGU DVF)
+
+- aucune adresse de vente n'est affichée : les ventes sont regroupées par **carreau H3 de
+  résolution 9** (hexagone d'environ 0,1 km²), avec prix arrondis à 5 000 € et prix/m² à 10 € ;
+- pas d'export des transactions ; page marquée `noindex` ;
+- le journal d'utilisation ne garde ni adresse ni position précise.
+
+## 13. Limites
+
+- l'outil ne connaît ni l'état, ni l'étage, ni la vue, ni l'extérieur, ni les nuisances ;
+- la surface DVF (surface réelle bâtie) n'est pas toujours la surface habitable saisie ;
+- les biens atypiques ont peu de vrais comparables : la fourchette compte plus que le chiffre central ;
+- le DPE ne couvre que les ventes depuis mi-2021, et seulement près du bien (10 000 DPE au plus).

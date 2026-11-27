@@ -174,3 +174,21 @@ def test_nettoyer_outliers() -> None:
                      latitude=48.0, longitude=-1.0, code_commune="1"))
     v = nettoyer(_raw(rows))
     assert "x" not in v["id_mutation"].to_list() and len(v) >= 38
+
+
+def test_ventes_autour_et_tendances() -> None:
+    from estimateur_dvf.analyse import tendances, ventes_autour
+
+    v = synth(3000)
+    idx = PriceIndex.fit(v)
+    va = idx.actualiser(v)
+    a = ventes_autour(va, 48.11, -1.68, 1_000, 24)
+    assert a["ventes"].sum() > 50 and {"carreau_h3", "prix_m2", "maisons"} <= set(a.columns)
+    # aucune coordonnée individuelle n'est exposée
+    assert "lat" not in a.columns and "lon" not in a.columns
+    t = tendances(va, 48.11, -1.68, idx.table)
+    ens = t.par_type.filter(pl.col("type") == "Ensemble").row(0, named=True)
+    assert ens["ventes_12m"] > 0 and ens["evol_prix_m2"] is not None
+    app = t.indice.filter(pl.col("type") == "Appartement").row(0, named=True)
+    assert 0 < app["evol_3ans"] < 0.2  # tendance synthétique ≈ +3 %/an
+    assert t.dpe is not None and 0.2 < t.dpe["part_fg"] < 0.35

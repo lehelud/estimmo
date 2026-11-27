@@ -2,7 +2,8 @@
 
 Estimation du prix de vente d'une maison ou d'un appartement ancien à partir de son adresse et de
 quelques caractéristiques, fondée sur les **ventes réelles DVF** enrichies du **DPE de l'ADEME**.
-Spécification complète : [docs/SPEC_estimateur_immobilier_DVF.md](docs/SPEC_estimateur_immobilier_DVF.md).
+Spécification : [docs/SPEC_estimateur_immobilier_DVF.md](docs/SPEC_estimateur_immobilier_DVF.md).
+**Méthode de calcul détaillée : [docs/METHODE.md](docs/METHODE.md)** (aussi affichée dans l'application).
 
 > Ce n'est pas une expertise : l'outil ne voit ni la vue, ni l'état, ni les nuisances, ni l'étage.
 
@@ -26,6 +27,8 @@ Spécification complète : [docs/SPEC_estimateur_immobilier_DVF.md](docs/SPEC_es
    seulement à ajuster l'effet DPE/chauffage.
 8. **Fourchette à 80 %** calibrée par prédiction conforme (CQR), **SHAP** (TreeSHAP natif LightGBM),
    indice de confiance, évolution du prix/m² local.
+9. **Ventes autour du bien** sur une carte (carreaux H3, rayon et période réglables) et **tendances
+   récentes** : prix/m² et volume sur 12 mois vs 12 mois précédents, indice 1 an / 3 ans, part des DPE F-G.
 
 Contraintes DVF (§6) : comparables affichés au carreau H3 (~0,1 km²), sans adresse, valeurs arrondies ;
 pas d'export ; `noindex` (meta dans l'app Streamlit, en-tête `X-Robots-Tag` + `robots.txt` sur l'API).

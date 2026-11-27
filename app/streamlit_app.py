@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 
 import altair as alt
-import numpy as np
 import pandas as pd
 import polars as pl
 import pydeck as pdk
@@ -16,8 +15,8 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from estimateur_dvf.analyse import tendances, ventes_autour  # noqa: E402
 from estimateur_dvf.config import ENERGIES, ETIQUETTES, INSTALLATIONS, PERIODES  # noqa: E402
-from estimateur_dvf.geo import h3_center  # noqa: E402
 from estimateur_dvf.ingestion import dpe as dpe_api  # noqa: E402
 from estimateur_dvf.ingestion.geocodage import Adresse, geocoder  # noqa: E402
 from estimateur_dvf.pipeline import (  # noqa: E402
@@ -36,6 +35,23 @@ st.set_page_config(page_title="Estimmo · estimation immobilière DVF", page_ico
 st.markdown('<meta name="robots" content="noindex, nofollow">', unsafe_allow_html=True)
 
 INCONNU = "Je ne sais pas"
+METHODE_MD = Path(__file__).resolve().parents[1] / "docs" / "METHODE.md"
+
+
+@st.cache_data(show_spinner=False)
+def methode_md() -> str:
+    try:
+        txt = METHODE_MD.read_text(encoding="utf-8")
+    except OSError:
+        return "Documentation introuvable."
+    return txt.split("\n", 1)[1] if txt.startswith("# ") else txt
+
+
+def pct(x: float | None, signe: bool = True) -> str:
+    if x is None:
+        return "n.d."
+    return (f"{x:+.1%}" if signe else f"{x:.0%}").replace(".", ",")
+
 
 
 def euros(x: float, pas: int = 1_000) -> str:
@@ -71,6 +87,8 @@ st.warning(
     "nuisances, ni l'étage ou l'extérieur. Il donne un ordre de grandeur statistique et sa marge d'erreur.",
     icon="⚠️",
 )
+with st.expander("📘 Comment est calculée l'estimation ? (méthode détaillée)"):
+    st.markdown(methode_md())
 
 with st.sidebar:
     st.header("Méthode")
@@ -85,6 +103,7 @@ with st.sidebar:
 4. Fourchette à 80 % **calibrée** (prédiction conforme).
 """
     )
+    st.caption("Détail complet : encadré « Comment est calculée l'estimation ? » ou onglet *Méthode*.")
     st.header("Sources")
     st.markdown(
         "- [DVF géolocalisées](https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres-geolocalisees/) (Etalab)\n"
@@ -232,57 +251,89 @@ if est.effet_dpe is not None:
         "(association, pas un effet causal) : ce n'est pas le gain d'une rénovation.*"
     )
 
-t1, t2, t3, t4 = st.tabs(["🗺️ Ventes comparables", "📊 Ce qui fait le prix", "📈 Évolution locale", "🧪 Fiabilité"])
+t1, t2, t3, t4, t5 = st.tabs(
+    ["🗺️ Ventes autour", "📊 Ce qui fait le prix", "📈 Tendances récentes", "🧪 Fiabilité", "📘 Méthode"]
+)
 
 with t1:
+    f1, f2, f3 = st.columns(3)
+    rayon_carte = f1.select_slider(
+        "Rayon", [500, 1000, 2000, 3000], value=1000, format_func=lambda r: f"{r / 1000:g} km"
+    )
+    periode_carte = f2.select_slider(
+        "Période", [12, 24, 36, 60], value=24, format_func=lambda m: f"{m} derniers mois"
+    )
+    filtre_type = f3.radio("Biens affichés", [f"{bien.type_local}s uniquement", "Tous les logements"])
+    autour = ventes_autour(
+        zone.ventes, adresse.lat, adresse.lon, rayon_carte, periode_carte,
+        bien.type_local if filtre_type.endswith("uniquement") else None,
+    )
     comp = est.comparables
-    if comp.is_empty():
-        st.write("Aucun comparable.")
+    if autour.is_empty():
+        st.info("Aucune vente dans ce rayon sur la période choisie : élargissez le rayon ou la période.")
     else:
-        agg = (
-            comp.group_by("carreau_h3")
-            .agg(pl.len().alias("ventes"), pl.col("prix_m2_actualise").median().alias("prix_m2"))
-            .to_pandas()
-        )
-        vmin, vmax = agg["prix_m2"].min(), agg["prix_m2"].max()
-        span = max(vmax - vmin, 1.0)
-        agg["r"] = (40 + 200 * (agg["prix_m2"] - vmin) / span).astype(int)
-        agg["b"] = (240 - 200 * (agg["prix_m2"] - vmin) / span).astype(int)
+        agg = autour.to_pandas()
+        lo_c, hi_c = float(agg["prix_m2"].quantile(0.05)), float(agg["prix_m2"].quantile(0.95))
+        t = ((agg["prix_m2"] - lo_c) / max(hi_c - lo_c, 1.0)).clip(0, 1)
+        # bleu (bon marché) -> jaune -> rouge (cher)
+        agg["r"] = (40 + 215 * t).astype(int)
+        agg["g"] = (120 + 100 * (1 - (2 * t - 1).abs())).astype(int)
+        agg["b"] = (220 * (1 - t)).astype(int)
         agg["prix_txt"] = agg["prix_m2"].map(lambda x: euros(x, 10))
-        centres = [h3_center(c) for c in agg["carreau_h3"]]
-        lat_c = float(np.mean([c[0] for c in centres] + [adresse.lat]))
-        lon_c = float(np.mean([c[1] for c in centres] + [adresse.lon]))
-        zoom = 15 if (est.rayon_m or 5000) <= 500 else (14 if (est.rayon_m or 5000) <= 1000 else 12)
+        cells_comp = pd.DataFrame(
+            {"carreau_h3": comp["carreau_h3"].unique().to_list() if not comp.is_empty() else []}
+        )
+        zoom = {500: 15, 1000: 14, 2000: 13, 3000: 12.5}[rayon_carte]
         layers = [
             pdk.Layer(
-                "H3HexagonLayer", agg, get_hexagon="carreau_h3", get_fill_color="[r, 90, b, 110]",
-                get_line_color=[255, 255, 255], line_width_min_pixels=1, pickable=True, extruded=False,
+                "H3HexagonLayer", agg, get_hexagon="carreau_h3", get_fill_color="[r, g, b, 120]",
+                get_line_color=[255, 255, 255, 160], line_width_min_pixels=1, pickable=True, extruded=False,
+            ),
+            pdk.Layer(
+                "H3HexagonLayer", cells_comp, get_hexagon="carreau_h3", filled=False, stroked=True,
+                get_line_color=[20, 20, 20, 255], line_width_min_pixels=3, pickable=False, extruded=False,
             ),
             pdk.Layer(
                 "ScatterplotLayer", pd.DataFrame({"lat": [adresse.lat], "lon": [adresse.lon]}),
-                get_position="[lon, lat]", get_fill_color=[20, 20, 20, 230], get_radius=12, radius_min_pixels=6,
+                get_position="[lon, lat]", get_fill_color=[0, 0, 0, 255], get_line_color=[255, 255, 255],
+                stroked=True, line_width_min_pixels=2, get_radius=10, radius_min_pixels=7,
             ),
         ]
         st.pydeck_chart(
             pdk.Deck(
                 layers=layers,
-                initial_view_state=pdk.ViewState(latitude=lat_c, longitude=lon_c, zoom=zoom),
-                tooltip={"text": "{ventes} vente(s)\nprix/m² médian actualisé : {prix_txt}"},
+                initial_view_state=pdk.ViewState(latitude=adresse.lat, longitude=adresse.lon, zoom=zoom),
+                tooltip={
+                    "text": "{ventes} vente(s) : {appartements} appart., {maisons} maison(s)\n"
+                    "Prix/m² médian actualisé : {prix_txt}\nSurface médiane : {surface_med} m²\n"
+                    "Dernière vente : {derniere}"
+                },
+            ),
+            height=520,
+        )
+        st.caption(
+            f"{int(agg['ventes'].sum())} vente(s) dans un rayon de {rayon_carte / 1000:g} km sur {periode_carte} mois, "
+            f"regroupées par carreau H3 (≈ 0,1 km²). Couleur : prix/m² médian actualisé, du bleu "
+            f"({euros(lo_c, 10)}) au rouge ({euros(hi_c, 10)}). Contour noir : carreaux des ventes comparables "
+            "retenues pour l'estimation. Point noir : votre bien. Survolez un carreau pour le détail. "
+            "Les positions exactes ne sont pas affichées (CGU DVF : pas de ré-identification des vendeurs)."
+        )
+    with st.expander(f"Détail des {len(comp)} ventes comparables utilisées pour l'estimation"):
+        if comp.is_empty():
+            st.write("Aucun comparable.")
+        else:
+            st.dataframe(
+                comp.drop("carreau_h3").to_pandas(),
+                hide_index=True,
+                use_container_width=True,
+                column_config={
+                    "prix_eur": st.column_config.NumberColumn("Prix (arrondi)", format="%.0f €"),
+                    "prix_m2_actualise": st.column_config.NumberColumn("Prix/m² actualisé", format="%.0f €"),
+                    "surface_m2": st.column_config.NumberColumn("Surface (≈)", format="%.0f m²"),
+                    "distance_m": st.column_config.NumberColumn("Distance (≈)", format="%.0f m"),
+                    "poids_pct": st.column_config.NumberColumn("Poids", format="%.1f %%"),
+                },
             )
-        )
-        st.caption("Ventes regroupées par carreau H3 (≈ 0,1 km²), sans adresse. Point noir : votre bien.")
-        st.dataframe(
-            comp.drop("carreau_h3").to_pandas(),
-            hide_index=True,
-            use_container_width=True,
-            column_config={
-                "prix_eur": st.column_config.NumberColumn("Prix (arrondi)", format="%.0f €"),
-                "prix_m2_actualise": st.column_config.NumberColumn("Prix/m² actualisé", format="%.0f €"),
-                "surface_m2": st.column_config.NumberColumn("Surface (≈)", format="%.0f m²"),
-                "distance_m": st.column_config.NumberColumn("Distance (≈)", format="%.0f m"),
-                "poids_pct": st.column_config.NumberColumn("Poids", format="%.1f %%"),
-            },
-        )
 
 with t2:
     if est.contributions:
@@ -316,23 +367,98 @@ with t2:
         st.info("Pas assez de ventes dans le secteur pour entraîner le modèle ML : estimation par comparables seule.")
 
 with t3:
+    tdc = tendances(zone.ventes, adresse.lat, adresse.lon, zone.index.table)
+    st.markdown(
+        f"Périmètre : **{tdc.perimetre}**. 12 derniers mois DVF connus (jusqu'au {tdc.date_ref:%d/%m/%Y}) "
+        "comparés aux 12 mois précédents. Prix bruts (non actualisés)."
+    )
+    lig = {r["type"]: r for r in tdc.par_type.iter_rows(named=True)} if len(tdc.par_type) else {}
+    ind = {r["type"]: r for r in tdc.indice.iter_rows(named=True)} if len(tdc.indice) else {}
+    k1, k2, k3, k4 = st.columns(4)
+    r = lig.get(bien.type_local)
+    if r:
+        k1.metric(
+            f"Prix/m² médian ({bien.type_local.lower()}s, 12 mois)",
+            euros(r["prix_m2_12m"], 10) if r["prix_m2_12m"] else "n.d.",
+            pct(r["evol_prix_m2"]) + " sur 1 an" if r["evol_prix_m2"] is not None else None,
+        )
+        k2.metric(
+            "Nombre de ventes (12 mois)",
+            f"{r['ventes_12m']}",
+            pct(r["evol_volume"]) + " sur 1 an" if r["evol_volume"] is not None else None,
+        )
+    ri = ind.get(bien.type_local)
+    if ri:
+        k3.metric(
+            "Indice de prix lissé, 1 an", pct(ri["evol_1an"]),
+            help="Évolution de l'indice de prix local lissé (tout le secteur chargé), utilisé pour actualiser les prix.",
+        )
+        k4.metric("Indice de prix lissé, 3 ans", pct(ri["evol_3ans"]))
+    if tdc.dpe:
+        txt = (
+            f"**Passoires énergétiques** : {pct(tdc.dpe['part_fg'], signe=False)} des ventes rapprochées d'un DPE "
+            f"sur 24 mois sont classées F ou G ({int(tdc.dpe['n'])} ventes avec DPE)."
+        )
+        if tdc.dpe["ecart_fg_vs_ad"] is not None:
+            txt += (
+                f" Leur prix/m² médian est {pct(tdc.dpe['ecart_fg_vs_ad'])} par rapport aux logements classés A à D "
+                "(écart brut : il mélange l'effet du DPE avec l'âge, la taille et l'emplacement des biens)."
+            )
+        st.markdown(txt)
+
+    if len(tdc.par_type):
+        st.dataframe(
+            tdc.par_type.to_pandas(),
+            hide_index=True,
+            use_container_width=True,
+            column_config={
+                "type": "Type",
+                "ventes_12m": st.column_config.NumberColumn("Ventes 12 mois"),
+                "ventes_12m_prec": st.column_config.NumberColumn("Ventes 12 mois préc."),
+                "evol_volume": st.column_config.NumberColumn("Évol. volume", format="percent"),
+                "prix_m2_12m": st.column_config.NumberColumn("Prix/m² médian", format="%.0f €"),
+                "prix_m2_12m_prec": st.column_config.NumberColumn("Prix/m² préc.", format="%.0f €"),
+                "evol_prix_m2": st.column_config.NumberColumn("Évol. prix/m²", format="percent"),
+                "prix_median_12m": st.column_config.NumberColumn("Prix médian", format="%.0f €"),
+                "surface_mediane_12m": st.column_config.NumberColumn("Surface médiane", format="%.0f m²"),
+            },
+        )
+
+    g1, g2 = st.columns(2)
     h = historique(zone, bien.type_local).to_pandas()
     if len(h):
         h = h[h["ventes"] >= 5]
-        st.altair_chart(
-            alt.Chart(h)
+        g1.altair_chart(
+            alt.Chart(h, title=f"Prix/m² médian trimestriel ({bien.type_local.lower()}s)")
             .mark_line(point=True)
             .encode(
                 x=alt.X("trimestre:T", title=None),
-                y=alt.Y("prix_m2_median:Q", title="Prix/m² médian (€)", scale=alt.Scale(zero=False)),
-                tooltip=[alt.Tooltip("trimestre:T", format="%m/%Y"), alt.Tooltip("prix_m2_median:Q", format=",.0f"), "ventes"],
+                y=alt.Y("prix_m2_median:Q", title="€/m²", scale=alt.Scale(zero=False)),
+                tooltip=[
+                    alt.Tooltip("trimestre:T", format="%m/%Y"),
+                    alt.Tooltip("prix_m2_median:Q", format=",.0f"),
+                    "ventes",
+                ],
             ),
             use_container_width=True,
         )
-        st.caption(
-            f"Prix/m² médian trimestriel des {bien.type_local.lower()}s vendus autour du bien "
-            f"(≈ 1,5 km ou secteur entier si trop peu de ventes), années DVF {zone.annees[0]}–{zone.annees[-1]}."
+    vol = tdc.volumes.to_pandas()
+    if len(vol):
+        g2.altair_chart(
+            alt.Chart(vol, title="Nombre de ventes par trimestre")
+            .mark_bar()
+            .encode(
+                x=alt.X("trimestre:T", title=None),
+                y=alt.Y("ventes:Q", title="ventes", stack=True),
+                color=alt.Color("type_local:N", title=None, scale=alt.Scale(range=["#2a6f97", "#e9c46a"])),
+                tooltip=[alt.Tooltip("trimestre:T", format="%m/%Y"), "type_local", "ventes"],
+            ),
+            use_container_width=True,
         )
+    st.caption(
+        f"Années DVF {zone.annees[0]}–{zone.annees[-1]}. Le dernier trimestre peut être incomplet : "
+        "DVF est publiée avec plusieurs mois de retard."
+    )
 
 with t4:
     bt = zone.bt
@@ -359,3 +485,6 @@ with t4:
         f"{zone.stats['ventes_retenues']:,} ventes retenues après nettoyage sur {zone.stats['mutations_vente']:,} "
         f"mutations. DPE chargés dans un rayon de {zone.couverture_dpe_m / 1000:.1f} km.".replace(",", " ")
     )
+
+with t5:
+    st.markdown(methode_md())
