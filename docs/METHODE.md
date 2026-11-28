@@ -160,11 +160,24 @@ Calculées sur les ventes à moins de 1,5 km du bien (tout le secteur s'il y en 
   prix/m² médian avec les logements classés A à D (association brute, non corrigée de l'âge
   ou de la localisation).
 
-## 12. Confidentialité (CGU DVF)
+## 12. Carte des ventes et confidentialité (CGU DVF)
 
-- aucune adresse de vente n'est affichée : les ventes sont regroupées par **carreau H3 de
-  résolution 9** (hexagone d'environ 0,1 km²), avec prix arrondis à 5 000 € et prix/m² à 10 € ;
-- pas d'export des transactions ; page marquée `noindex` ;
+L'onglet *Ventes autour* propose deux affichages :
+
+- **Ventes une par une** : chaque vente DVF est un point placé au **centre de sa parcelle**
+  (position publiée par Etalab). Un clic ouvre sa fiche : date, type, surface, pièces, terrain,
+  prix, prix/m² brut et actualisé, DPE rapproché, nom de la voie, distance au bien, et la liste des
+  autres ventes au même emplacement (immeuble). Les ventes retenues comme comparables sont cerclées
+  de noir ;
+- **Prix moyen par carreau** : ventes regroupées par carreau H3 de résolution 9 (≈ 0,1 km²).
+
+Ce qui est fait pour respecter les CGU DVF (pas de ré-identification, pas d'indexation) :
+
+- DVF ne contient aucun nom d'acheteur ou de vendeur, et l'application n'en ajoute aucun ;
+- le **numéro de rue n'est jamais affiché**, seulement le nom de la voie ;
+- la liste se limite aux ventes proches du bien consulté (3 km et 3 000 ventes au plus) ;
+  pas d'export de masse, pas de page publique listant des ventes ;
+- page marquée `noindex` ;
 - le journal d'utilisation ne garde ni adresse ni position précise.
 
 ## 13. Limites

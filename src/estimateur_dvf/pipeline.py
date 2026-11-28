@@ -152,6 +152,7 @@ class Estimation:
     contributions: dict[str, float]
     effet_dpe: float | None
     alertes: list[str]
+    ids_comparables: list[str] = field(default_factory=list)
 
 
 def _arrondi(x: float, pas: float) -> float:
@@ -241,6 +242,7 @@ def estimer_bien(zone: Zone, b: Bien, s: Settings = SETTINGS) -> Estimation:
         confiance=score, confiance_label=label, n_comparables=rc.n, rayon_m=rc.rayon_m,
         date_ref=d_ref, comparables=anonymiser(rc.comparables), prix_comparables=prix_c,
         prix_gbm=prix_g, contributions=contrib, effet_dpe=effet_dpe, alertes=alertes,
+        ids_comparables=rc.comparables["id_mutation"].to_list() if len(rc.comparables) else [],
     )
     # Suivi (§5) : journal sans donnée personnelle (pas d'adresse, position au carreau H3 large)
     log.info(json.dumps({

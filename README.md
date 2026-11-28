@@ -27,10 +27,11 @@ Spécification : [docs/SPEC_estimateur_immobilier_DVF.md](docs/SPEC_estimateur_i
    seulement à ajuster l'effet DPE/chauffage.
 8. **Fourchette à 80 %** calibrée par prédiction conforme (CQR), **SHAP** (TreeSHAP natif LightGBM),
    indice de confiance, évolution du prix/m² local.
-9. **Ventes autour du bien** sur une carte (carreaux H3, rayon et période réglables) et **tendances
+9. **Ventes autour du bien** sur une carte cliquable (une par une avec fiche détaillée, ou par carreau H3 ;
+   rayon, période et type réglables) et **tendances
    récentes** : prix/m² et volume sur 12 mois vs 12 mois précédents, indice 1 an / 3 ans, part des DPE F-G.
 
-Contraintes DVF (§6) : comparables affichés au carreau H3 (~0,1 km²), sans adresse, valeurs arrondies ;
+Contraintes DVF (§6) : aucun nom, aucun numéro de rue (seulement la voie), ventes limitées au voisinage du bien ;
 pas d'export ; `noindex` (meta dans l'app Streamlit, en-tête `X-Robots-Tag` + `robots.txt` sur l'API).
 Le journal d'estimation ne contient ni adresse ni position précise (carreau H3 résolution 6).
 

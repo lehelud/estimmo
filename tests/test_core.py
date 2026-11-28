@@ -192,3 +192,14 @@ def test_ventes_autour_et_tendances() -> None:
     app = t.indice.filter(pl.col("type") == "Appartement").row(0, named=True)
     assert 0 < app["evol_3ans"] < 0.2  # tendance synthétique ≈ +3 %/an
     assert t.dpe is not None and 0.2 < t.dpe["part_fg"] < 0.35
+
+
+def test_transactions_autour() -> None:
+    from estimateur_dvf.analyse import transactions_autour
+
+    v = PriceIndex.fit(synth(2000)).actualiser(synth(2000))
+    tx = transactions_autour(v, 48.11, -1.68, 500, 24, "Appartement", ids_comparables=["m5"], max_n=200)
+    assert 0 < len(tx) <= 200 and set(tx["type"].unique()) == {"Appartement"}
+    assert tx["distance_m"].max() <= 500
+    assert {"prix", "prix_m2_actualise", "comparable", "ventes_meme_lieu", "voie"} <= set(tx.columns)
+    assert tx["date"].is_sorted(descending=True)

@@ -56,6 +56,55 @@ def ventes_autour(
     )
 
 
+def transactions_autour(
+    ventes: pl.DataFrame,
+    lat: float,
+    lon: float,
+    rayon_m: float = 1_000,
+    mois: int = 24,
+    type_local: str | None = None,
+    ids_comparables: list[str] | None = None,
+    max_n: int = 3_000,
+) -> pl.DataFrame:
+    """Ventes individuelles autour du bien, pour la carte cliquable.
+
+    Position = centroïde de la parcelle DVF. Pas de numéro de rue (seulement le nom de la voie).
+    """
+    d_max = ventes["date"].max()
+    v = _autour(ventes, lat, lon, rayon_m).filter(pl.col("date") > d_max - timedelta(days=int(mois * 30.44)))  # type: ignore[operator]
+    if type_local:
+        v = v.filter(pl.col("type_local") == type_local)
+    if v.is_empty():
+        return pl.DataFrame()
+    ids = set(ids_comparables or [])
+    v = v.sort("distance_m").head(max_n)
+    # nombre de ventes au même emplacement (immeuble) : utile car les points se superposent
+    v = v.with_columns(
+        pl.len().over(pl.col("lat").round(5), pl.col("lon").round(5)).alias("ventes_meme_lieu"),
+        pl.col("id_mutation").is_in(list(ids)).alias("comparable"),
+    )
+    cols = {
+        "id_mutation": "id_mutation",
+        "date": "date",
+        "type_local": "type",
+        "surface": "surface",
+        "pieces": "pieces",
+        "terrain": "terrain",
+        "prix": "prix",
+        "ppm2": "prix_m2",
+        "ppm2_idx": "prix_m2_actualise",
+        "voie": "voie",
+        "nom_commune": "commune",
+        "etiquette_dpe": "dpe",
+        "distance_m": "distance_m",
+        "lat": "lat",
+        "lon": "lon",
+        "ventes_meme_lieu": "ventes_meme_lieu",
+        "comparable": "comparable",
+    }
+    return v.select([pl.col(k).alias(n) for k, n in cols.items() if k in v.columns]).sort("date", descending=True)
+
+
 @dataclass
 class Tendances:
     perimetre: str

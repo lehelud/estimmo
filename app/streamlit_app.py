@@ -15,7 +15,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from estimateur_dvf.analyse import tendances, ventes_autour  # noqa: E402
+from estimateur_dvf.analyse import tendances, transactions_autour, ventes_autour  # noqa: E402
 from estimateur_dvf.config import ENERGIES, ETIQUETTES, INSTALLATIONS, PERIODES  # noqa: E402
 from estimateur_dvf.ingestion import dpe as dpe_api  # noqa: E402
 from estimateur_dvf.ingestion.geocodage import Adresse, geocoder  # noqa: E402
@@ -255,69 +255,201 @@ t1, t2, t3, t4, t5 = st.tabs(
     ["🗺️ Ventes autour", "📊 Ce qui fait le prix", "📈 Tendances récentes", "🧪 Fiabilité", "📘 Méthode"]
 )
 
+def _couleurs(df: pd.DataFrame, col: str) -> tuple[float, float]:
+    """Ajoute r, g, b : bleu (bon marché) -> jaune -> rouge (cher). Retourne les bornes P5/P95."""
+    lo_c, hi_c = float(df[col].quantile(0.05)), float(df[col].quantile(0.95))
+    t = ((df[col] - lo_c) / max(hi_c - lo_c, 1.0)).clip(0, 1)
+    df["r"] = (40 + 215 * t).astype(int)
+    df["g"] = (120 + 100 * (1 - (2 * t - 1).abs())).astype(int)
+    df["b"] = (220 * (1 - t)).astype(int)
+    return lo_c, hi_c
+
+
+POINT_BIEN = pdk.Layer(
+    "ScatterplotLayer", pd.DataFrame({"lat": [adresse.lat], "lon": [adresse.lon]}), id="bien",
+    get_position="[lon, lat]", get_fill_color=[0, 0, 0, 255], get_line_color=[255, 255, 255],
+    stroked=True, line_width_min_pixels=2, get_radius=10, radius_min_pixels=8, pickable=False,
+)
+
 with t1:
-    f1, f2, f3 = st.columns(3)
+    f0, f1, f2, f3 = st.columns([1.2, 1, 1, 1])
+    mode_carte = f0.radio("Affichage", ["Ventes une par une", "Prix moyen par carreau"])
     rayon_carte = f1.select_slider(
-        "Rayon", [500, 1000, 2000, 3000], value=1000, format_func=lambda r: f"{r / 1000:g} km"
+        "Rayon", [300, 500, 1000, 2000, 3000], value=500, format_func=lambda r: f"{r / 1000:g} km"
     )
     periode_carte = f2.select_slider(
         "Période", [12, 24, 36, 60], value=24, format_func=lambda m: f"{m} derniers mois"
     )
     filtre_type = f3.radio("Biens affichés", [f"{bien.type_local}s uniquement", "Tous les logements"])
-    autour = ventes_autour(
-        zone.ventes, adresse.lat, adresse.lon, rayon_carte, periode_carte,
-        bien.type_local if filtre_type.endswith("uniquement") else None,
-    )
+    type_carte = bien.type_local if filtre_type.endswith("uniquement") else None
+    zoom = {300: 16, 500: 15.3, 1000: 14.3, 2000: 13.3, 3000: 12.8}[rayon_carte]
+    vue = pdk.ViewState(latitude=adresse.lat, longitude=adresse.lon, zoom=zoom)
     comp = est.comparables
-    if autour.is_empty():
-        st.info("Aucune vente dans ce rayon sur la période choisie : élargissez le rayon ou la période.")
+
+    if mode_carte == "Ventes une par une":
+        tx = transactions_autour(
+            zone.ventes, adresse.lat, adresse.lon, rayon_carte, periode_carte, type_carte, est.ids_comparables
+        )
+        if tx.is_empty():
+            st.info("Aucune vente dans ce rayon sur la période choisie : élargissez le rayon ou la période.")
+        else:
+            pts = tx.with_columns(
+                pl.col("date").dt.strftime("%d/%m/%Y").alias("date_txt"),
+                pl.col("surface").round(0).cast(pl.Int64).alias("surface_txt"),
+                pl.col("pieces").cast(pl.Int64, strict=False).alias("pieces_txt"),
+                pl.col("dpe").fill_null("?").alias("dpe_txt"),
+                pl.col("voie").fill_null("").str.to_titlecase().alias("voie_txt"),
+            ).to_pandas()
+            pts["date"] = pts["date"].astype(str)
+            lo_c, hi_c = _couleurs(pts, "prix_m2_actualise")
+            pts["prix_txt"] = pts["prix"].map(lambda x: euros(x, 1))
+            pts["ppm2_txt"] = pts["prix_m2"].map(lambda x: euros(x, 10))
+            layers = [
+                pdk.Layer(
+                    "ScatterplotLayer", pts, id="ventes", get_position="[lon, lat]",
+                    get_fill_color="[r, g, b, 210]", get_line_color=[255, 255, 255, 220], stroked=True,
+                    line_width_min_pixels=1, get_radius=6, radius_min_pixels=5, radius_max_pixels=14,
+                    pickable=True, auto_highlight=True,
+                ),
+                pdk.Layer(
+                    "ScatterplotLayer", pts[pts["comparable"]], id="comparables", get_position="[lon, lat]",
+                    filled=False, stroked=True, get_line_color=[0, 0, 0, 255], line_width_min_pixels=2,
+                    get_radius=9, radius_min_pixels=8, radius_max_pixels=18, pickable=False,
+                ),
+                POINT_BIEN,
+            ]
+            evt = st.pydeck_chart(
+                pdk.Deck(
+                    layers=layers,
+                    initial_view_state=vue,
+                    tooltip={
+                        "text": "{type} · {surface_txt} m² · {pieces_txt} p.\n{prix_txt} ({ppm2_txt}/m²)\n"
+                        "Vendu le {date_txt} · DPE {dpe_txt}\n{voie_txt}\n(cliquer pour la fiche)"
+                    },
+                ),
+                height=540,
+                on_select="rerun",
+                selection_mode="single-object",
+                key=f"carte_ventes_{rayon_carte}_{periode_carte}_{type_carte}",
+            )
+            st.caption(
+                f"**{len(pts)} vente(s)** dans un rayon de {rayon_carte / 1000:g} km sur {periode_carte} mois. "
+                f"Couleur : prix/m² actualisé, du bleu ({euros(lo_c, 10)}) au rouge ({euros(hi_c, 10)}). "
+                "Cercle noir : vente retenue comme comparable. Point noir : votre bien. "
+                "**Cliquez sur une vente** pour afficher sa fiche."
+            )
+
+            sel = []
+            try:
+                sel = evt.selection.get("objects", {}).get("ventes", []) if evt else []
+            except AttributeError:
+                sel = []
+            if sel:
+                o = sel[0]
+                meme_lieu = tx.filter(
+                    (pl.col("lat").round(5) == round(o["lat"], 5)) & (pl.col("lon").round(5) == round(o["lon"], 5))
+                )
+                with st.container(border=True):
+                    st.markdown(f"#### 📍 {o['type']} vendu le {o['date_txt']}")
+                    c1, c2 = st.columns(2)
+                    c3, c4 = st.columns(2)
+                    c1.metric("Prix de vente", euros(o["prix"], 1))
+                    c2.metric("Prix/m²", euros(o["prix_m2"], 10))
+                    c3.metric("Prix/m² actualisé", euros(o["prix_m2_actualise"], 10),
+                              help="Ramené au dernier trimestre DVF connu avec l'indice de prix local.")
+                    c4.metric("Distance de votre bien", f"{o['distance_m']:.0f} m")
+                    terrain = (
+                        f" · terrain {o['terrain']:.0f} m²"
+                        if o.get("terrain") and o["type"] == "Maison" and o["terrain"] == o["terrain"]
+                        else ""
+                    )
+                    st.markdown(
+                        f"**{o['surface_txt']} m²**, {o['pieces_txt']} pièce(s){terrain} · "
+                        + (f"DPE **{o['dpe_txt']}** (rapproché de la base ADEME)" if o["dpe_txt"] != "?" else "DPE non retrouvé")
+                        + f" · {o['voie_txt']}, {o['commune']}"
+                        + (" · ✅ **retenue comme comparable** pour votre estimation" if o["comparable"] else "")
+                    )
+                    ecart = o["prix_m2_actualise"] / est.ppm2 - 1
+                    st.caption(
+                        f"Son prix/m² actualisé est {pct(ecart)} par rapport au prix/m² estimé pour votre bien "
+                        f"({euros(est.ppm2, 10)})."
+                    )
+                    if len(meme_lieu) > 1:
+                        st.markdown(f"**{len(meme_lieu)} ventes au même emplacement** (même parcelle ou immeuble) :")
+                        st.dataframe(
+                            meme_lieu.select("date", "type", "surface", "pieces", "prix", "prix_m2", "dpe").to_pandas(),
+                            hide_index=True,
+                            use_container_width=True,
+                            column_config={
+                                "date": st.column_config.DateColumn("Date", format="DD/MM/YYYY"),
+                                "surface": st.column_config.NumberColumn("Surface", format="%.0f m²"),
+                                "prix": st.column_config.NumberColumn("Prix", format="%.0f €"),
+                                "prix_m2": st.column_config.NumberColumn("Prix/m²", format="%.0f €"),
+                            },
+                        )
+            else:
+                st.info("👆 Cliquez sur un point de la carte pour voir le détail de la vente.", icon="🖱️")
+
+            with st.expander(f"Liste des {len(pts)} ventes (triées par date)"):
+                st.dataframe(
+                    tx.select(
+                        "date", "type", "surface", "pieces", "terrain", "prix", "prix_m2", "prix_m2_actualise",
+                        "dpe", "voie", "commune", "distance_m", "comparable",
+                    ).to_pandas(),
+                    hide_index=True,
+                    use_container_width=True,
+                    column_config={
+                        "date": st.column_config.DateColumn("Date", format="DD/MM/YYYY"),
+                        "surface": st.column_config.NumberColumn("Surface", format="%.0f m²"),
+                        "terrain": st.column_config.NumberColumn("Terrain", format="%.0f m²"),
+                        "prix": st.column_config.NumberColumn("Prix", format="%.0f €"),
+                        "prix_m2": st.column_config.NumberColumn("Prix/m²", format="%.0f €"),
+                        "prix_m2_actualise": st.column_config.NumberColumn("Prix/m² actualisé", format="%.0f €"),
+                        "distance_m": st.column_config.NumberColumn("Distance", format="%.0f m"),
+                        "comparable": st.column_config.CheckboxColumn("Comparable"),
+                    },
+                )
     else:
-        agg = autour.to_pandas()
-        lo_c, hi_c = float(agg["prix_m2"].quantile(0.05)), float(agg["prix_m2"].quantile(0.95))
-        t = ((agg["prix_m2"] - lo_c) / max(hi_c - lo_c, 1.0)).clip(0, 1)
-        # bleu (bon marché) -> jaune -> rouge (cher)
-        agg["r"] = (40 + 215 * t).astype(int)
-        agg["g"] = (120 + 100 * (1 - (2 * t - 1).abs())).astype(int)
-        agg["b"] = (220 * (1 - t)).astype(int)
-        agg["prix_txt"] = agg["prix_m2"].map(lambda x: euros(x, 10))
-        cells_comp = pd.DataFrame(
-            {"carreau_h3": comp["carreau_h3"].unique().to_list() if not comp.is_empty() else []}
-        )
-        zoom = {500: 15, 1000: 14, 2000: 13, 3000: 12.5}[rayon_carte]
-        layers = [
-            pdk.Layer(
-                "H3HexagonLayer", agg, get_hexagon="carreau_h3", get_fill_color="[r, g, b, 120]",
-                get_line_color=[255, 255, 255, 160], line_width_min_pixels=1, pickable=True, extruded=False,
-            ),
-            pdk.Layer(
-                "H3HexagonLayer", cells_comp, get_hexagon="carreau_h3", filled=False, stroked=True,
-                get_line_color=[20, 20, 20, 255], line_width_min_pixels=3, pickable=False, extruded=False,
-            ),
-            pdk.Layer(
-                "ScatterplotLayer", pd.DataFrame({"lat": [adresse.lat], "lon": [adresse.lon]}),
-                get_position="[lon, lat]", get_fill_color=[0, 0, 0, 255], get_line_color=[255, 255, 255],
-                stroked=True, line_width_min_pixels=2, get_radius=10, radius_min_pixels=7,
-            ),
-        ]
-        st.pydeck_chart(
-            pdk.Deck(
-                layers=layers,
-                initial_view_state=pdk.ViewState(latitude=adresse.lat, longitude=adresse.lon, zoom=zoom),
-                tooltip={
-                    "text": "{ventes} vente(s) : {appartements} appart., {maisons} maison(s)\n"
-                    "Prix/m² médian actualisé : {prix_txt}\nSurface médiane : {surface_med} m²\n"
-                    "Dernière vente : {derniere}"
-                },
-            ),
-            height=520,
-        )
-        st.caption(
-            f"{int(agg['ventes'].sum())} vente(s) dans un rayon de {rayon_carte / 1000:g} km sur {periode_carte} mois, "
-            f"regroupées par carreau H3 (≈ 0,1 km²). Couleur : prix/m² médian actualisé, du bleu "
-            f"({euros(lo_c, 10)}) au rouge ({euros(hi_c, 10)}). Contour noir : carreaux des ventes comparables "
-            "retenues pour l'estimation. Point noir : votre bien. Survolez un carreau pour le détail. "
-            "Les positions exactes ne sont pas affichées (CGU DVF : pas de ré-identification des vendeurs)."
-        )
+        autour = ventes_autour(zone.ventes, adresse.lat, adresse.lon, rayon_carte, periode_carte, type_carte)
+        if autour.is_empty():
+            st.info("Aucune vente dans ce rayon sur la période choisie : élargissez le rayon ou la période.")
+        else:
+            agg = autour.to_pandas()
+            lo_c, hi_c = _couleurs(agg, "prix_m2")
+            agg["prix_txt"] = agg["prix_m2"].map(lambda x: euros(x, 10))
+            cells_comp = pd.DataFrame(
+                {"carreau_h3": comp["carreau_h3"].unique().to_list() if not comp.is_empty() else []}
+            )
+            layers = [
+                pdk.Layer(
+                    "H3HexagonLayer", agg, get_hexagon="carreau_h3", get_fill_color="[r, g, b, 120]",
+                    get_line_color=[255, 255, 255, 160], line_width_min_pixels=1, pickable=True, extruded=False,
+                ),
+                pdk.Layer(
+                    "H3HexagonLayer", cells_comp, get_hexagon="carreau_h3", filled=False, stroked=True,
+                    get_line_color=[20, 20, 20, 255], line_width_min_pixels=3, pickable=False, extruded=False,
+                ),
+                POINT_BIEN,
+            ]
+            st.pydeck_chart(
+                pdk.Deck(
+                    layers=layers,
+                    initial_view_state=vue,
+                    tooltip={
+                        "text": "{ventes} vente(s) : {appartements} appart., {maisons} maison(s)\n"
+                        "Prix/m² médian actualisé : {prix_txt}\nSurface médiane : {surface_med} m²\n"
+                        "Dernière vente : {derniere}"
+                    },
+                ),
+                height=540,
+            )
+            st.caption(
+                f"{int(agg['ventes'].sum())} vente(s) dans un rayon de {rayon_carte / 1000:g} km sur {periode_carte} "
+                f"mois, regroupées par carreau H3 (≈ 0,1 km²). Couleur : prix/m² médian actualisé, du bleu "
+                f"({euros(lo_c, 10)}) au rouge ({euros(hi_c, 10)}). Contour noir : carreaux des ventes comparables. "
+                "Point noir : votre bien."
+            )
+
     with st.expander(f"Détail des {len(comp)} ventes comparables utilisées pour l'estimation"):
         if comp.is_empty():
             st.write("Aucun comparable.")
