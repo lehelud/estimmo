@@ -30,8 +30,8 @@ Spécification : [docs/SPEC_estimateur_immobilier_DVF.md](docs/SPEC_estimateur_i
 9. **Ventes autour du bien** sur une carte cliquable (une par une avec fiche détaillée, ou par carreau H3 ;
    rayon, période et type réglables)
 10. **Loyer estimé** (onglet *Location*) à partir de la Carte des loyers du ministère du Logement,
-   ajusté à la surface, avec fourchette et rendement locatif brut. et **tendances
-   récentes** : prix/m² et volume sur 12 mois vs 12 mois précédents, indice 1 an / 3 ans, part des DPE F-G.
+   ajusté à la surface, avec fourchette et rendement locatif brut.
+11. **Tendances récentes** : prix/m² et volume sur 12 mois vs 12 mois précédents, indice 1 an / 3 ans, part des DPE F-G.
 
 Contraintes DVF (§6) : aucun nom, aucun numéro de rue (seulement la voie), ventes limitées au voisinage du bien ;
 pas d'export ; `noindex` (meta dans l'app Streamlit, en-tête `X-Robots-Tag` + `robots.txt` sur l'API).
@@ -40,7 +40,7 @@ Le journal d'estimation ne contient ni adresse ni position précise (carreau H3 
 ## Lancer en local
 
 ```bash
-uv sync                      # ou : pip install -r requirements.txt
+uv sync --extra app          # ou : pip install -r app/requirements.txt
 uv run streamlit run app/streamlit_app.py
 uv run pytest                # tests hors réseau (données synthétiques)
 ```
@@ -58,11 +58,25 @@ Batch sur un département (phases 0-1 : parquet partitionné + validation tempor
 uv run python -m estimateur_dvf.batch --dep 35 --out data
 ```
 
-## Déploiement Streamlit Community Cloud
+## Déploiements
 
-- Dépôt : ce repo, branche `main`
+Deux versions en ligne, alimentées par le même code (`src/estimateur_dvf`) :
+
+**Vercel** (https://estimmo-pearl.vercel.app), même architecture que CapVisite, en *Services* Vercel (bêta) :
+
+- `web/` : site Next.js (formulaire, carte MapLibre cliquable, onglets) ;
+- `api/index.py` : API FastAPI (`/api/geocode`, `/api/dpe`, `/api/estimation`, `/api/carte`, `/api/methode`),
+  servie en **conteneur** (`api/Dockerfile.vercel`) car LightGBM a besoin de `libgomp`, absente du runtime Python standard ;
+- `vercel.json` : `/api/*` vers l'API, le reste vers le site ; région `cdg1` (Paris).
+  Chaque push sur `main` redéploie.
+
+En local : `uv run uvicorn api.index:app --port 8000` puis `npm --prefix web run dev` (port 3000, relaie `/api`).
+Le secteur chargé est gardé en mémoire par instance : la première estimation d'un secteur prend 20-40 s.
+
+**Streamlit Community Cloud** (https://estimmo.streamlit.app) :
+
 - Fichier principal : `app/streamlit_app.py`
-- Dépendances : `requirements.txt` (Python 3.12 conseillé)
+- Dépendances : `app/requirements.txt` (Python 3.12 conseillé)
 
 ## Structure
 
@@ -77,7 +91,9 @@ src/estimateur_dvf/
 ├── api/          # FastAPI
 ├── pipeline.py   # orchestration à la demande (app / API)
 └── batch.py      # pipeline départemental
-app/streamlit_app.py
+app/streamlit_app.py  # interface Streamlit
+api/index.py          # API FastAPI du site Vercel
+web/                  # site Next.js (Vercel)
 tests/
 ```
 
