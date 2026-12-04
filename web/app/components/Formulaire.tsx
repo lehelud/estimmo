@@ -53,9 +53,10 @@ export default function Formulaire({ options, enCours, surEstimer }: Props) {
 
   // ---------------------------------------------------------------- caractéristiques
   const [type, setType] = useState<"Appartement" | "Maison">("Appartement");
-  const [surface, setSurface] = useState(65);
-  const [pieces, setPieces] = useState(3);
-  const [terrain, setTerrain] = useState(0);
+  // Valeurs gardées en texte pendant la saisie : on peut vider le champ sans qu'un 0 réapparaisse.
+  const [surface, setSurface] = useState("65");
+  const [pieces, setPieces] = useState("3");
+  const [terrain, setTerrain] = useState("");
   const [dependance, setDependance] = useState(false);
   const [etiquette, setEtiquette] = useState(INCONNU);
   const [energie, setEnergie] = useState(INCONNU);
@@ -68,7 +69,7 @@ export default function Formulaire({ options, enCours, surEstimer }: Props) {
     if (k < 0) return;
     const d = dpes[k];
     setType(d.type_batiment === "maison" ? "Maison" : "Appartement");
-    if (d.surface_dpe) setSurface(Math.round(d.surface_dpe));
+    if (d.surface_dpe) setSurface(String(Math.round(d.surface_dpe)));
     const dans = (liste: string[] | undefined, v: string | null) => (v && liste?.includes(v) ? v : INCONNU);
     setEtiquette(dans(options?.etiquettes, d.etiquette_dpe));
     setEnergie(dans(options?.energies, d.energie_chauffage));
@@ -89,9 +90,9 @@ export default function Formulaire({ options, enCours, surEstimer }: Props) {
     const v = (x: string) => (x === INCONNU ? null : x);
     surEstimer(adresse, {
       type_local: type,
-      surface,
-      pieces,
-      terrain: type === "Maison" && terrain > 0 ? terrain : null,
+      surface: Number(surface),
+      pieces: Number(pieces),
+      terrain: type === "Maison" && Number(terrain) > 0 ? Number(terrain) : null,
       a_dependance: dependance,
       etiquette_dpe: v(etiquette),
       energie_chauffage: v(energie),
@@ -196,16 +197,16 @@ export default function Formulaire({ options, enCours, surEstimer }: Props) {
           </div>
           <label className="champ">
             Surface habitable (m²)
-            <input type="number" min={9} max={1000} step={1} value={surface} onChange={(e) => setSurface(Number(e.target.value))} required />
+            <input type="number" min={9} max={1000} step={1} value={surface} onChange={(e) => setSurface(e.target.value)} required />
           </label>
           <label className="champ">
             Nombre de pièces principales
-            <input type="number" min={1} max={30} step={1} value={pieces} onChange={(e) => setPieces(Number(e.target.value))} required />
+            <input type="number" min={1} max={30} step={1} value={pieces} onChange={(e) => setPieces(e.target.value)} required />
           </label>
           {type === "Maison" && (
             <label className="champ">
               Surface du terrain (m²)
-              <input type="number" min={0} max={100000} step={50} value={terrain} onChange={(e) => setTerrain(Number(e.target.value))} />
+              <input type="number" min={0} max={100000} step={50} value={terrain} placeholder="0" onChange={(e) => setTerrain(e.target.value)} />
             </label>
           )}
           <label className="case" style={{ alignSelf: "end", paddingBottom: 8 }}>
