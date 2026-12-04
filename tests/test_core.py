@@ -203,3 +203,32 @@ def test_transactions_autour() -> None:
     assert tx["distance_m"].max() <= 500
     assert {"prix", "prix_m2_actualise", "comparable", "ventes_meme_lieu", "voie"} <= set(tx.columns)
     assert tx["date"].is_sorted(descending=True)
+
+
+def test_estimer_loyer() -> None:
+    from estimateur_dvf.loyers import estimer_loyer, lire_table
+
+    csv = (
+        '"id_zone";"INSEE_C";"LIBGEO";"EPCI";"DEP";"REG";"loypredm2";"lwr.IPm2";"upr.IPm2";"TYPPRED";"nbobs_com";"nbobs_mail";"R2_adj"\n'
+        '"1";"35238";"Rennes";"1";"35";"53";15,0;12,0;19,0;"commune";5000;5000;0,8\n'
+    ).encode("cp1252")
+    base = lire_table(csv)
+    assert base["loyer_m2"][0] == 15.0
+    tables = pl.concat(
+        [
+            base.with_columns(pl.lit("app").alias("segment")),
+            base.with_columns(pl.lit(17.0).alias("loyer_m2"), pl.lit("app12").alias("segment")),
+            base.with_columns(pl.lit(14.0).alias("loyer_m2"), pl.lit("app3").alias("segment")),
+            base.with_columns(pl.lit(11.0).alias("loyer_m2"), pl.lit("mai").alias("segment")),
+        ]
+    )
+    e = estimer_loyer(tables, 2025, "35238", "Appartement", 72, 3)
+    assert e is not None and e.segment == "app3"
+    assert e.loyer == pytest.approx(14.0 * 72)  # surface = surface de référence : pas d'ajustement
+    assert -0.6 <= e.elasticite < 0
+    petit = estimer_loyer(tables, 2025, "35238", "Appartement", 25, 1)
+    assert petit is not None and petit.segment == "app12" and petit.loyer_m2 > 17.0
+    m = estimer_loyer(tables, 2025, "35238", "Maison", 92, 4)
+    assert m is not None and m.loyer == pytest.approx(11.0 * 92) and m.fiabilite == "Bonne"
+    assert m.rendement_brut(300_000) == pytest.approx(12 * 11.0 * 92 / 300_000)
+    assert estimer_loyer(tables, 2025, "99999", "Maison", 92, 4) is None

@@ -28,7 +28,9 @@ Spécification : [docs/SPEC_estimateur_immobilier_DVF.md](docs/SPEC_estimateur_i
 8. **Fourchette à 80 %** calibrée par prédiction conforme (CQR), **SHAP** (TreeSHAP natif LightGBM),
    indice de confiance, évolution du prix/m² local.
 9. **Ventes autour du bien** sur une carte cliquable (une par une avec fiche détaillée, ou par carreau H3 ;
-   rayon, période et type réglables) et **tendances
+   rayon, période et type réglables)
+10. **Loyer estimé** (onglet *Location*) à partir de la Carte des loyers du ministère du Logement,
+   ajusté à la surface, avec fourchette et rendement locatif brut. et **tendances
    récentes** : prix/m² et volume sur 12 mois vs 12 mois précédents, indice 1 an / 3 ans, part des DPE F-G.
 
 Contraintes DVF (§6) : aucun nom, aucun numéro de rue (seulement la voie), ventes limitées au voisinage du bien ;
@@ -89,4 +91,4 @@ tests/
   pas à la date du jour.
 - L'effet du DPE/chauffage est une **association** statistique, pas l'effet d'une rénovation.
 
-Sources : DVF (DGFiP / Etalab), DPE (ADEME, licence Etalab), Géoplateforme (IGN), geo.api.gouv.fr.
+Sources : DVF (DGFiP / Etalab), DPE (ADEME, licence Etalab), Carte des loyers (ministère du Logement), Géoplateforme (IGN), geo.api.gouv.fr.

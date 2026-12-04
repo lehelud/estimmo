@@ -9,6 +9,7 @@ Les valeurs numériques sont celles du code (`src/estimateur_dvf/config.py`).
 |---|---|
 | **DVF géolocalisées** (DGFiP / Etalab) | Ventes réelles : date, prix, type, surface bâtie, pièces, terrain, position de la parcelle |
 | **DPE logements existants** (ADEME, depuis juillet 2021) | Classe énergie, énergie et type de chauffage, période de construction, surface habitable |
+| **Carte des loyers** (ministère du Logement, data.gouv.fr) | Loyer d'annonce au m² par commune, charges comprises, non meublé |
 | **Géoplateforme IGN** | Adresse → coordonnées, code commune, identifiant BAN |
 
 DVF ne contient ni le chauffage, ni le DPE, ni l'étage, ni l'état du logement. Le DPE est rattaché
@@ -180,7 +181,46 @@ Ce qui est fait pour respecter les CGU DVF (pas de ré-identification, pas d'ind
 - page marquée `noindex` ;
 - le journal d'utilisation ne garde ni adresse ni position précise.
 
-## 13. Limites
+## 13. Loyer estimé (onglet *Location*)
+
+Source : la **Carte des loyers** du ministère chargé du Logement (dernier millésime publié sur
+data.gouv.fr, cherché automatiquement). Elle donne, pour chaque commune, un **indicateur de loyer
+d'annonce en €/m², charges comprises, pour un logement non meublé** mis en location au 3e trimestre,
+calculé par un modèle hédonique sur les annonces leboncoin et SeLoger. Quatre biens de référence :
+
+| Indicateur | Surface de référence |
+|---|---|
+| Appartement T1-T2 | 37 m² |
+| Appartement (toutes tailles) | 52 m² |
+| Appartement T3 et plus | 72 m² |
+| Maison | 92 m² |
+
+Calcul :
+
+1. **Indicateur retenu** : maison → indicateur maison ; appartement de 1 ou 2 pièces → T1-T2 ;
+   3 pièces et plus → T3+ (à défaut : tous appartements).
+2. **Ajustement à la surface** : le loyer au m² baisse quand la surface augmente. Avec
+   $L_{ref}$ l'indicateur et $S_{ref}$ sa surface de référence :
+
+$$
+\text{loyer/m}^2 = L_{ref} \times \left(\frac{S}{S_{ref}}\right)^{\varepsilon}
+$$
+
+   L'exposant $\varepsilon$ est déduit **dans la commune** de l'écart entre les indicateurs T1-T2
+   (37 m²) et T3+ (72 m²) : $\varepsilon = \ln(L_{T3+}/L_{T1-T2}) / \ln(72/37)$, borné à
+   $[-0{,}6 ; 0]$ (−0,25 par défaut si l'un des deux manque). Le rapport $S/S_{ref}$ est plafonné à
+   $[0{,}4 ; 2{,}5]$ pour éviter les extrapolations extrêmes.
+3. **Loyer mensuel** = loyer/m² × surface. La fourchette applique le même calcul aux bornes de
+   l'intervalle de prédiction à 95 % publié par la source.
+4. **Rendement locatif brut** = 12 × loyer ÷ prix estimé (avant charges, taxe foncière, vacance,
+   travaux, fiscalité ; légèrement surestimé car le loyer est charges comprises).
+
+**Fiabilité** (règles de la source) : prudence si le R² du modèle est inférieur à 0,5, si la commune
+compte moins de 30 annonces, ou si l'intervalle est très large. Les millésimes ne sont pas comparables
+entre eux (le découpage en mailles change chaque année). La source ignore l'étage, l'état, le DPE et le
+meublé, et les loyers d'annonce sont en général un peu supérieurs aux loyers des baux en cours.
+
+## 14. Limites
 
 - l'outil ne connaît ni l'état, ni l'étage, ni la vue, ni l'extérieur, ni les nuisances ;
 - la surface DVF (surface réelle bâtie) n'est pas toujours la surface habitable saisie ;

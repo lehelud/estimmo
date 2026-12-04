@@ -19,6 +19,8 @@ from estimateur_dvf.analyse import tendances, transactions_autour, ventes_autour
 from estimateur_dvf.config import ENERGIES, ETIQUETTES, INSTALLATIONS, PERIODES  # noqa: E402
 from estimateur_dvf.ingestion import dpe as dpe_api  # noqa: E402
 from estimateur_dvf.ingestion.geocodage import Adresse, geocoder  # noqa: E402
+from estimateur_dvf.loyers import LIBELLE as LIBELLE_LOYER  # noqa: E402
+from estimateur_dvf.loyers import estimer_loyer, loyers_voisins, telecharger_tables  # noqa: E402
 from estimateur_dvf.pipeline import (  # noqa: E402
     Bien,
     HorsCouverture,
@@ -71,6 +73,11 @@ def dpe_adresse_cache(id_ban: str) -> pl.DataFrame:
         return pl.DataFrame(schema=dpe_api.SCHEMA)
 
 
+@st.cache_resource(ttl=7 * 24 * 3600, show_spinner=False)
+def loyers_cache() -> tuple[int, pl.DataFrame]:
+    return telecharger_tables()
+
+
 @st.cache_resource(ttl=12 * 3600, max_entries=6, show_spinner=False)
 def zone_cache(code_insee: str, lat_r: float, lon_r: float, dep: str) -> Zone:
     return charger_zone(lat_r, lon_r, code_insee, dep)
@@ -108,6 +115,7 @@ with st.sidebar:
     st.markdown(
         "- [DVF géolocalisées](https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres-geolocalisees/) (Etalab)\n"
         "- [DPE logements existants](https://data.ademe.fr/datasets/dpe03existant) (ADEME)\n"
+        "- [Carte des loyers](https://www.data.gouv.fr/fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025/) (ministère du Logement)\n"
         "- [Géocodage Géoplateforme](https://geoservices.ign.fr/documentation/services/services-geoplateforme/geocodage) (IGN)\n\n"
         "Hors couverture : Bas-Rhin, Haut-Rhin, Moselle, Mayotte."
     )
@@ -251,8 +259,8 @@ if est.effet_dpe is not None:
         "(association, pas un effet causal) : ce n'est pas le gain d'une rénovation.*"
     )
 
-t1, t2, t3, t4, t5 = st.tabs(
-    ["🗺️ Ventes autour", "📊 Ce qui fait le prix", "📈 Tendances récentes", "🧪 Fiabilité", "📘 Méthode"]
+t1, t_loc, t2, t3, t4, t5 = st.tabs(
+    ["🗺️ Ventes autour", "🔑 Location", "📊 Ce qui fait le prix", "📈 Tendances récentes", "🧪 Fiabilité", "📘 Méthode"]
 )
 
 def _couleurs(df: pd.DataFrame, col: str) -> tuple[float, float]:
@@ -466,6 +474,111 @@ with t1:
                     "poids_pct": st.column_config.NumberColumn("Poids", format="%.1f %%"),
                 },
             )
+
+with t_loc:
+    try:
+        with st.spinner("Chargement de la Carte des loyers (data.gouv.fr)…"):
+            millesime, tables_loyers = loyers_cache()
+        loc = estimer_loyer(tables_loyers, millesime, adresse.code_insee, bien.type_local, bien.surface, bien.pieces)
+    except Exception as e:  # source externe indisponible
+        loc = None
+        st.error(f"Carte des loyers indisponible pour le moment : {e}")
+        tables_loyers = None
+    if loc is None:
+        if tables_loyers is not None:
+            st.info("Pas d'indicateur de loyer publié pour cette commune (Mayotte non couverte).")
+    else:
+        st.markdown(
+            f"Loyer estimé pour une **location vide (non meublée), charges comprises**, à partir de la "
+            f"**Carte des loyers {millesime}** du ministère du Logement : annonces leboncoin et SeLoger, "
+            f"bien mis en location au 3e trimestre {millesime}."
+        )
+        l1, l2 = st.columns(2)
+        l3, l4 = st.columns(2)
+        l1.metric("Loyer mensuel estimé (charges comprises)", euros(loc.loyer, 10))
+        l2.metric(
+            "Fourchette (intervalle à 95 % de la source)", f"{euros(loc.loyer_bas, 10)} – {euros(loc.loyer_haut, 10)}"
+        )
+        l3.metric("Loyer au m²", f"{loc.loyer_m2:.2f} €".replace(".", ","))
+        rdt = loc.rendement_brut(est.prix)
+        l4.metric(
+            "Rendement locatif brut",
+            f"{rdt:.1%}".replace(".", ",").replace("%", " %"),
+            help="12 × loyer mensuel ÷ prix estimé. Brut : avant charges non récupérables, taxe foncière, "
+            "vacance, travaux et fiscalité. Le loyer étant charges comprises, ce rendement est légèrement surestimé.",
+        )
+        st.caption(
+            f"Soit environ **{est.prix / (12 * loc.loyer):.0f} années de loyer** pour le prix estimé du bien "
+            f"({euros(est.prix, 5_000)}). Fiabilité de l'indicateur : **{loc.fiabilite}** "
+            f"(niveau de calcul : {loc.niveau}, {f'{loc.nb_obs_commune:,}'.replace(',', ' ')} annonces dans la "
+            f"commune, R² = {f'{loc.r2:.2f}'.replace('.', ',')})."
+        )
+        for a in loc.alertes:
+            st.warning(a)
+
+        with st.expander("Comment ce loyer est calculé", expanded=False):
+            st.markdown(
+                f"""
+1. Indicateur retenu : **{LIBELLE_LOYER[loc.segment]}**, soit **{loc.loyer_m2_ref:.2f} €/m²** charges comprises
+   pour un bien de référence de **{loc.surface_ref:.0f} m²**.
+2. Le loyer au m² baisse quand la surface augmente. On ajuste à votre surface ({bien.surface:.0f} m²) :
+   $\\text{{loyer/m}}^2 = {loc.loyer_m2_ref:.2f} \\times ({bien.surface:.0f} / {loc.surface_ref:.0f})^{{{loc.elasticite:.2f}}}
+   = {loc.loyer_m2:.2f}$ €/m².
+   L'exposant ({loc.elasticite:.2f}) vient de l'{loc.elasticite_source}.
+3. Loyer mensuel = loyer/m² × surface = **{euros(loc.loyer, 10)}**. La fourchette applique le même calcul aux
+   bornes de l'intervalle de prédiction à 95 % publié par la source.
+
+La source ne tient compte ni de l'étage, ni de l'état, ni du DPE, ni du meublé. Les loyers d'annonce sont
+souvent un peu plus élevés que les loyers des baux en cours.
+"""
+            )
+
+        st.markdown("**Indicateurs publiés pour la commune**")
+        st.dataframe(
+            loc.table_commune.to_pandas(),
+            hide_index=True,
+            use_container_width=True,
+            column_config={
+                "loyer_m2": st.column_config.NumberColumn("Loyer €/m² (CC)", format="%.2f"),
+                "bas_m2": st.column_config.NumberColumn("Bas (95 %)", format="%.2f"),
+                "haut_m2": st.column_config.NumberColumn("Haut (95 %)", format="%.2f"),
+                "TYPPRED": "Niveau de calcul",
+                "nbobs_com": st.column_config.NumberColumn("Annonces commune", format="%d"),
+                "R2_adj": st.column_config.NumberColumn("R²", format="%.2f"),
+            },
+        )
+
+        dep = tables_loyers.filter(
+            (pl.col("segment") == loc.segment) & (pl.col("DEP") == adresse.code_departement)
+        )
+        if len(dep) > 5:
+            rang = float((dep["loyer_m2"] < loc.loyer_m2_ref).mean())
+            mediane = f"{dep['loyer_m2'].median():.2f}".replace(".", ",")
+            st.markdown(
+                f"Dans le département, le loyer de référence de la commune est plus élevé que celui de "
+                f"**{rang * 100:.0f} %** des communes (médiane départementale : {mediane} €/m²)."
+            )
+        vois = loyers_voisins(tables_loyers, zone.communes, loc.segment)
+        if len(vois) > 1:
+            dv = vois.to_pandas()
+            dv["vous"] = dv["INSEE_C"] == adresse.code_insee
+            st.altair_chart(
+                alt.Chart(dv, title=f"Loyer de référence des communes du secteur ({LIBELLE_LOYER[loc.segment]})")
+                .mark_bar()
+                .encode(
+                    x=alt.X("loyer_m2:Q", title="€/m² charges comprises"),
+                    y=alt.Y("LIBGEO:N", sort="-x", title=None),
+                    color=alt.condition("datum.vous", alt.value("#e76f51"), alt.value("#2a6f97")),
+                    tooltip=["LIBGEO", alt.Tooltip("loyer_m2:Q", format=".2f"), "TYPPRED", "nbobs_com"],
+                ),
+                use_container_width=True,
+            )
+        st.caption(
+            "Source : « Carte des loyers », indicateurs de loyers d'annonce par commune, ministère chargé du "
+            f"Logement (DHUP), millésime {millesime}, data.gouv.fr, Licence Ouverte. La source ne permet pas de "
+            "comparer les millésimes entre eux. Dans les villes soumises à l'encadrement des loyers (Paris, Lille, "
+            "Lyon, Bordeaux, Montpellier…), vérifiez aussi le loyer de référence majoré applicable."
+        )
 
 with t2:
     if est.contributions:
