@@ -1,0 +1,20 @@
+# Service API d'Estimmo sur Vercel (runtime « container »).
+# Pourquoi un conteneur : LightGBM a besoin de la bibliothèque système OpenMP (libgomp.so.1),
+# absente de l'environnement Python standard de Vercel.
+FROM python:3.12-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt "uvicorn>=0.30"
+
+COPY src ./src
+COPY api ./api
+COPY docs ./docs
+
+ENV PYTHONUNBUFFERED=1 PORT=80
+EXPOSE 80
+CMD ["sh", "-c", "uvicorn api.index:app --host 0.0.0.0 --port ${PORT:-80} --proxy-headers --forwarded-allow-ips='*'"]

@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["cdg1"],
   "services": {
     "web": {
       "root": "web/",
@@ -7,8 +8,8 @@
     },
     "api": {
       "root": "./",
-      "framework": "fastapi",
-      "entrypoint": "api.index:app"
+      "runtime": "container",
+      "entrypoint": "api/Dockerfile.vercel"
     }
   },
   "rewrites": [
