@@ -1,0 +1,144 @@
+:root {
+  --fond: #f6f7f9;
+  --surface: #ffffff;
+  --bord: #e2e5ea;
+  --texte: #1b1f24;
+  --texte-doux: #5c6672;
+  --accent: #0f5c8c;
+  --accent-clair: #e6f0f7;
+  --positif: #2a9d8f;
+  --negatif: #e76f51;
+  --alerte: #b42318;
+  --rayon: 10px;
+  --ombre: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--texte);
+  background: var(--fond);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { line-height: 1.45; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.55; }
+a { color: var(--accent); }
+
+/* ---------------------------------------------------------------- structure */
+.page { max-width: 1180px; margin: 0 auto; padding: 0 16px 48px; }
+.entete { display: flex; align-items: baseline; gap: 14px; padding: 18px 0 6px; flex-wrap: wrap; }
+.entete h1 { font-size: 26px; margin: 0; }
+.entete h1 span { color: var(--accent); }
+.entete p { margin: 0; color: var(--texte-doux); font-size: 14px; }
+
+.avertissement {
+  background: #fff4d6; color: #6b4e00; border: 1px solid #f0d58a; border-radius: var(--rayon);
+  padding: 10px 14px; font-size: 14px; margin: 10px 0 16px;
+}
+
+.carte-bloc {
+  background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon);
+  box-shadow: var(--ombre); padding: 16px 18px; margin-bottom: 16px;
+}
+.carte-bloc h2 { font-size: 17px; margin: 0 0 12px; }
+.note { font-size: 13px; color: var(--texte-doux); }
+.info { background: var(--accent-clair); color: #0b4a71; border-radius: 8px; padding: 8px 12px; font-size: 14px; margin: 8px 0; }
+.attention { background: #fff8e1; color: #7a5a00; border-radius: 8px; padding: 8px 12px; font-size: 14px; margin: 8px 0; }
+.erreur { background: #fdecea; color: var(--alerte); border-radius: 8px; padding: 8px 12px; font-size: 14px; margin: 8px 0; }
+
+/* ---------------------------------------------------------------- formulaire */
+.champ { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--texte-doux); }
+.champ input, .champ select {
+  color: var(--texte); padding: 8px 10px; border: 1px solid var(--bord); border-radius: 8px; background: var(--surface);
+  font-size: 15px;
+}
+.grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.segment { display: inline-flex; border: 1px solid var(--bord); border-radius: 8px; overflow: hidden; }
+.segment button { border: 0; background: var(--surface); padding: 8px 14px; font-size: 14px; }
+.segment button + button { border-left: 1px solid var(--bord); }
+.segment button.actif { background: var(--accent); color: #fff; }
+.case { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--texte); }
+
+.recherche { position: relative; }
+.recherche input { width: 100%; padding: 10px 12px; font-size: 16px; border: 1px solid var(--bord); border-radius: 8px; }
+.suggestions {
+  position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin-top: 4px; background: var(--surface);
+  border: 1px solid var(--bord); border-radius: 8px; box-shadow: var(--ombre); list-style: none; padding: 4px; margin-block: 4px 0;
+}
+.suggestions li button { width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 6px; font-size: 14px; }
+.suggestions li button:hover { background: var(--accent-clair); }
+.adresse-choisie { display: flex; align-items: center; gap: 10px; font-size: 15px; margin-top: 8px; }
+.adresse-choisie button { border: 1px solid var(--bord); background: var(--surface); border-radius: 6px; padding: 2px 8px; font-size: 12px; }
+
+details.plie { border: 1px solid var(--bord); border-radius: 8px; padding: 8px 12px; margin: 12px 0; background: #fbfcfd; }
+details.plie > summary { cursor: pointer; font-size: 14px; font-weight: 500; }
+details.plie[open] > summary { margin-bottom: 10px; }
+
+.bouton {
+  background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 11px 18px; font-size: 15px; font-weight: 600;
+  width: 100%; margin-top: 8px;
+}
+.attente { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--texte-doux); margin-top: 10px; }
+.rond { width: 16px; height: 16px; border: 2px solid var(--bord); border-top-color: var(--accent); border-radius: 50%; animation: tourne 0.8s linear infinite; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+
+/* ---------------------------------------------------------------- indicateurs */
+.metriques { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 10px; }
+.metrique { border: 1px solid var(--bord); border-radius: 8px; padding: 10px 12px; background: #fbfcfd; }
+.metrique .libelle { font-size: 12px; color: var(--texte-doux); display: flex; gap: 4px; align-items: center; }
+.metrique .valeur { font-size: 24px; font-weight: 600; margin-top: 2px; }
+.metrique .delta { font-size: 12px; margin-top: 2px; }
+.delta.plus { color: var(--positif); }
+.delta.moins { color: var(--negatif); }
+.aide { cursor: help; border: 1px solid var(--bord); border-radius: 50%; width: 15px; height: 15px; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ---------------------------------------------------------------- onglets */
+.onglets { display: flex; gap: 2px; border-bottom: 1px solid var(--bord); overflow-x: auto; margin: 14px 0 14px; }
+.onglets button {
+  border: 0; background: transparent; padding: 9px 12px; font-size: 14px; white-space: nowrap;
+  border-bottom: 2px solid transparent; color: var(--texte-doux);
+}
+.onglets button.actif { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+/* ---------------------------------------------------------------- carte */
+.filtres { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.zone-carte { position: relative; height: 540px; border-radius: 8px; overflow: hidden; border: 1px solid var(--bord); }
+.legende {
+  position: absolute; left: 10px; bottom: 28px; background: rgba(255, 255, 255, 0.95); border-radius: 8px;
+  box-shadow: var(--ombre); padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 4px;
+}
+.degrade { width: 160px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #2878dc, #e1dc6e, #ff7800); }
+.chargement-carte { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: #fff; padding: 4px 10px; border-radius: 999px; font-size: 12px; box-shadow: var(--ombre); }
+.bien-marqueur { width: 16px; height: 16px; border-radius: 50%; background: #000; border: 3px solid #fff; box-shadow: 0 0 0 1px #000; }
+.maplibregl-popup-content { border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+
+.fiche { border: 1px solid var(--bord); border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px 14px; margin-top: 12px; background: #fbfcfd; }
+.fiche h3 { margin: 0 0 8px; font-size: 16px; }
+
+/* ---------------------------------------------------------------- tableaux */
+.tableau-conteneur { overflow-x: auto; max-height: 420px; overflow-y: auto; border: 1px solid var(--bord); border-radius: 8px; }
+table.tableau { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tableau th, .tableau td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #eef0f3; white-space: nowrap; }
+.tableau th { position: sticky; top: 0; background: #f3f5f8; color: var(--texte-doux); font-weight: 500; font-size: 12px; }
+.tableau td.nombre, .tableau th.nombre { text-align: right; }
+
+.graphique { width: 100%; margin-top: 8px; }
+.graphique h4 { font-size: 14px; margin: 0 0 6px; }
+.deux-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+
+/* ---------------------------------------------------------------- méthode */
+.markdown { font-size: 15px; }
+.markdown h2 { font-size: 19px; margin-top: 26px; }
+.markdown h3 { font-size: 16px; }
+.markdown table { border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+.markdown th, .markdown td { border: 1px solid var(--bord); padding: 5px 8px; text-align: left; }
+.markdown code { background: #f1f3f6; padding: 1px 4px; border-radius: 4px; }
+.markdown .katex-display { overflow-x: auto; }
+
+.pied { font-size: 12px; color: var(--texte-doux); margin-top: 24px; }
+
+@media (max-width: 700px) {
+  .metrique .valeur { font-size: 20px; }
+  .zone-carte { height: 420px; }
+  .deux-colonnes { grid-template-columns: 1fr; }
+}

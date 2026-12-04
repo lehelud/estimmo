@@ -9,3 +9,14 @@ data/
 .ipynb_checkpoints/
 .streamlit/secrets.toml
 .claude/
+node_modules/
+.next/
+web/public/maplibre/
+web/next-env.d.ts
+*.tsbuildinfo
+.vercel
+.env*
+
+.vercel
+.env*
+web/AGENTS.md
