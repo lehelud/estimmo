@@ -32,7 +32,12 @@ import polars as pl
 from estimateur_dvf.geo import haversine_m
 from estimateur_dvf.transport import SCHEMA, STATIONS_PATH
 
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+OVERPASS_URLS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+)
+ENTETES = {"User-Agent": "estimmo/0.1 (estimation immobiliere, github.com/lehelud/estimmo)", "Accept": "application/json"}
 REQUETE = """
 [out:json][timeout:600];
 area["ISO3166-1"="FR"][admin_level=2]->.fr;
@@ -55,10 +60,20 @@ def _date_osm(tags: dict[str, str]) -> date | None:
 
 
 def telecharger() -> pl.DataFrame:
-    r = httpx.post(OVERPASS_URL, data={"data": REQUETE}, timeout=900)
-    r.raise_for_status()
+    erreurs = []
+    for url in OVERPASS_URLS:
+        try:
+            r = httpx.post(url, data={"data": REQUETE}, headers=ENTETES, timeout=900)
+            r.raise_for_status()
+            elements = r.json()["elements"]
+            break
+        except (httpx.HTTPError, ValueError, KeyError) as e:
+            erreurs.append(f"{url} : {e}")
+            print(f"Échec {url} : {e}", flush=True)
+    else:
+        raise SystemExit("Aucun serveur Overpass n'a répondu :\n" + "\n".join(erreurs))
     rows = []
-    for el in r.json()["elements"]:
+    for el in elements:
         t = el.get("tags", {})
         mode = "tram" if t.get("railway") == "tram_stop" else "metro"
         rows.append({"nom": t.get("name"), "mode": mode, "lat": el["lat"], "lon": el["lon"], "ouverture": _date_osm(t)})
