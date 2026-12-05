@@ -10,6 +10,7 @@ import polars as pl
 
 from estimateur_dvf.config import ENERGIES, ETIQUETTES, INSTALLATIONS, PERIODES
 from estimateur_dvf.geo import R_TERRE_M, balltree
+from estimateur_dvf.transport import distance_station
 
 ANGLES = (15, 30, 45, 60)
 
@@ -19,6 +20,7 @@ FEATURES = [
     *[f"rot{a}" for a in ANGLES],
     "marche_local",
     "densite_voisins",
+    "dist_transport",
     "is_maison",
     "log_surface",
     "pieces",
@@ -36,6 +38,7 @@ CATEGORIELLES = ["energie_chauffage", "installation_chauffage"]
 FAMILLES = {
     "Localisation": ["lat", "lon", *[f"rot{a}" for a in ANGLES]],
     "Marché local": ["marche_local", "densite_voisins"],
+    "Métro / tram": ["dist_transport"],
     "Surface et pièces": ["log_surface", "pieces", "surface_par_piece", "is_maison"],
     "Terrain / dépendance": ["log_terrain", "a_dependance"],
     "Classe DPE": ["etiquette_dpe"],
@@ -47,6 +50,7 @@ FAMILLES = {
 LIBELLES = {
     "marche_local": "Prix du quartier",
     "densite_voisins": "Densité de ventes",
+    "dist_transport": "Proximité métro / tram",
     "log_surface": "Surface",
     "pieces": "Nombre de pièces",
     "surface_par_piece": "Surface par pièce",
@@ -130,9 +134,13 @@ def marche_local(
 
 
 def construire(
-    v: pl.DataFrame, ref: VoisinageRef, k: int, exclure_soi: bool = True
+    v: pl.DataFrame, ref: VoisinageRef, k: int, exclure_soi: bool = True, transport: bool = True
 ) -> np.ndarray:
-    """Matrice de variables pour un ensemble de biens (ventes ou bien à estimer)."""
+    """Matrice de variables pour un ensemble de biens (ventes ou bien à estimer).
+
+    `transport=False` met la distance métro/tram à NaN (variable neutralisée), pour comparer
+    le modèle avec et sans elle à l'identique.
+    """
     lat = v["lat"].to_numpy().astype(float)
     lon = v["lon"].to_numpy().astype(float)
     is_m = (v["type_local"] == "Maison").to_numpy()
@@ -152,6 +160,7 @@ def construire(
         *rots,
         ml,
         dens,
+        distance_station(lat, lon, dates) if transport else np.full(len(v), np.nan),
         is_m.astype(float),
         np.log(surface),
         pieces,

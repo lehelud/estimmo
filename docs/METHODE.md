@@ -97,6 +97,7 @@ Un modèle de *gradient boosting* apprend $\ln(\text{prix/m}^2)$ à partir des v
 |---|---|
 | Localisation | latitude, longitude, 4 rotations des coordonnées (15°, 30°, 45°, 60°) |
 | Marché local | médiane du log prix/m² actualisé des **10 ventes antérieures les plus proches** du même type (le bien lui-même et les ventes postérieures sont exclus, pour ne pas « tricher ») ; distance à la 10e |
+| Métro / tram | distance à pied d'oiseau à la station de métro ou de tramway la plus proche **ouverte à la date de la vente**, plafonnée à 3 km (au-delà, même valeur pour tous) ; stations issues d'OpenStreetMap, fichier embarqué |
 | Bien | type, log surface, pièces, surface par pièce, log terrain (maison), dépendance |
 | DPE | classe énergie, énergie de chauffage, chauffage individuel/collectif, période de construction (vides si inconnues : le modèle les gère) |
 | Temps | date de vente en mois |

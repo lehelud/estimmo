@@ -1,0 +1,4 @@
+# Dates d'ouverture des stations récentes (à compléter) : toute station à moins de rayon_m du point prend cette date.
+# Préférer une ligne par station (rayon ~100 m) : un grand rayon toucherait aussi les stations d'autres lignes.
+# Exemple : nom,lat,lon,rayon_m,ouverture  ->  Station X ligne b,48.1000,-1.6500,100,2022-09-20
+nom,lat,lon,rayon_m,ouverture

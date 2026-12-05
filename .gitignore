@@ -20,3 +20,7 @@ web/next-env.d.ts
 .vercel
 .env*
 web/AGENTS.md
+
+# Fichier des stations métro/tram embarqué dans le conteneur
+!src/estimateur_dvf/data/
+!src/estimateur_dvf/data/stations_tc.parquet

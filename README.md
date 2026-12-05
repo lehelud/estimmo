@@ -37,6 +37,21 @@ Contraintes DVF (§6) : aucun nom, aucun numéro de rue (seulement la voie), ven
 pas d'export ; `noindex` (meta dans l'app Streamlit, en-tête `X-Robots-Tag` + `robots.txt` sur l'API).
 Le journal d'estimation ne contient ni adresse ni position précise (carreau H3 résolution 6).
 
+## Proximité métro / tram
+
+Variable `dist_transport` du LightGBM : distance à la station de métro ou de tram la plus proche,
+ouverte à la date de la vente. Les stations viennent d'un fichier embarqué
+(`src/estimateur_dvf/data/stations_tc.parquet`), construit hors ligne depuis OpenStreetMap :
+aucun appel réseau pendant l'estimation (< 1 ms par bien). Sans ce fichier, la variable vaut NaN
+et le modèle se comporte comme avant.
+
+```bash
+uv run python scripts/construire_stations.py --ouvertures scripts/ouvertures_stations.csv
+uv run python scripts/ab_transport.py --dep 35 --dep 69 --dep 33 --secteurs 12   # avec vs sans
+```
+
+Pour la désactiver sans retirer le fichier : `GBMParams.transport = False` dans `config.py`.
+
 ## Lancer en local
 
 ```bash

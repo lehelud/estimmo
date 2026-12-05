@@ -232,3 +232,29 @@ def test_estimer_loyer() -> None:
     assert m is not None and m.loyer == pytest.approx(11.0 * 92) and m.fiabilite == "Bonne"
     assert m.rendement_brut(300_000) == pytest.approx(12 * 11.0 * 92 / 300_000)
     assert estimer_loyer(tables, 2025, "99999", "Maison", 92, 4) is None
+
+
+def test_distance_station_respecte_ouverture() -> None:
+    from estimateur_dvf.transport import DIST_MAX_M, Stations, distance_station
+
+    st = Stations(
+        lat=np.array([48.1100, 48.1300]),
+        lon=np.array([-1.6800, -1.6800]),
+        # la station proche n'ouvre qu'en 2022, la lointaine (~2,2 km) est ancienne
+        ouverture=np.array(["2022-09-20", "NaT"], dtype="datetime64[D]"),
+    )
+    lat = np.array([48.1101, 48.1101, 48.2000])
+    lon = np.array([-1.6800, -1.6800, -1.6800])
+    dates = np.array(["2021-06-01", "2023-06-01", "2023-06-01"], dtype="datetime64[D]")
+    d = distance_station(lat, lon, dates, stations=st)
+    assert 2_100 < d[0] < 2_300  # avant ouverture : seule la station ancienne compte
+    assert d[1] < 20  # après ouverture : la station voisine
+    assert d[2] == DIST_MAX_M  # loin de tout : valeur plafonnée
+
+
+def test_variable_transport_neutralisable() -> None:
+    v = PriceIndex.fit(synth(200)).actualiser(synth(200))
+    ref = VoisinageRef.from_ventes(v)
+    X = construire(v, ref, k=10, transport=False)
+    assert X.shape[1] == len(FEATURES)
+    assert np.isnan(X[:, FEATURES.index("dist_transport")]).all()

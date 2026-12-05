@@ -85,11 +85,11 @@ def backtest(ventes: pl.DataFrame, s: Settings = SETTINGS, max_test: int = 800, 
     # --- Niveau 1 : GBM
     has_gbm = len(train) >= s.gbm.min_train and len(test) >= s.gbm.min_test
     if has_gbm:
-        Xtr = construire(train, ref, s.gbm.k_voisins, exclure_soi=True)
+        Xtr = construire(train, ref, s.gbm.k_voisins, exclure_soi=True, transport=s.gbm.transport)
         ytr = np.log(train["ppm2"].to_numpy())
         model = GBMQuantile(s.gbm).fit(Xtr, ytr)
         # le test ne voit que le passé (train), date du test = sa vraie date pour la variable temps
-        Xte = construire(test, ref, s.gbm.k_voisins, exclure_soi=False)
+        Xte = construire(test, ref, s.gbm.k_voisins, exclure_soi=False, transport=s.gbm.transport)
         lo, mid, hi = model.predict(Xte)
         test = test.with_columns(
             pl.Series("gbm_ppm2", np.exp(mid)), pl.Series("gbm_bas", np.exp(lo)), pl.Series("gbm_haut", np.exp(hi))

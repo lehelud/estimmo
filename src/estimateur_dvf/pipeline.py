@@ -114,7 +114,7 @@ def charger_zone(
     ref = VoisinageRef.from_ventes(ventes)
     gbm = None
     if len(ventes) >= s.gbm.min_train:
-        X = construire(ventes, ref, s.gbm.k_voisins, exclure_soi=True)
+        X = construire(ventes, ref, s.gbm.k_voisins, exclure_soi=True, transport=s.gbm.transport)
         gbm = GBMQuantile(s.gbm).fit(X, np.log(ventes["ppm2"].to_numpy()))
     return Zone(lat, lon, communes, ventes, index, ref, stats, taux, couverture, bt, gbm, annees)
 
@@ -207,7 +207,7 @@ def estimer_bien(zone: Zone, b: Bien, s: Settings = SETTINGS) -> Estimation:
             b.lat, b.lon, b.type_local, b.surface, b.pieces, d_ref + timedelta(days=1), b.terrain,
             b.a_dependance, b.etiquette_dpe, b.energie_chauffage, b.installation, b.periode,
         )
-        X = construire(f, zone.ref, s.gbm.k_voisins, exclure_soi=False)
+        X = construire(f, zone.ref, s.gbm.k_voisins, exclure_soi=False, transport=s.gbm.transport)
         glo, gmid, ghi = zone.gbm.predict(X)
         m_g = zone.bt.marge_gbm if zone.bt else 0.0
         prix_g = float(math.exp(gmid[0]) * b.surface)

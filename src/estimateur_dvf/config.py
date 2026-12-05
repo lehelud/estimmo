@@ -81,6 +81,8 @@ class GBMParams:
     k_voisins: int = 10
     min_train: int = 300
     min_test: int = 50
+    # distance à la station métro/tram la plus proche (désactivable pour les comparaisons)
+    transport: bool = True
 
 
 @dataclass(frozen=True)
