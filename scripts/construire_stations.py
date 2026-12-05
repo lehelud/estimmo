@@ -7,7 +7,7 @@
 (`src/estimateur_dvf/data/stations_tc.parquet`, quelques centaines de Ko) est commité
 et embarqué dans le conteneur : l'application ne fait aucun appel réseau pour les transports.
 
-Sélection OSM : stations de métro (railway=station + station=subway / light_rail,
+Sélection OSM (France métropolitaine, par tuiles) : stations de métro (railway=station + station=subway / light_rail,
 ou public_transport=station + subway=yes) et arrêts de tramway (railway=tram_stop).
 Le RER, le Transilien et les TER (station=train) ne sont pas retenus.
 
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import time
 from datetime import date
 from pathlib import Path
 
@@ -38,13 +39,15 @@ OVERPASS_URLS = (
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 )
 ENTETES = {"User-Agent": "estimmo/0.1 (estimation immobiliere, github.com/lehelud/estimmo)", "Accept": "application/json"}
+# France métropolitaine découpée en tuiles : une requête nationale dépasse les limites des serveurs.
+EMPRISE = (41.3, -5.2, 51.2, 9.6)  # sud, ouest, nord, est
+TUILES = 4
 REQUETE = """
-[out:json][timeout:600];
-area["ISO3166-1"="FR"][admin_level=2]->.fr;
+[out:json][timeout:300][bbox:{s},{w},{n},{e}];
 (
-  node["railway"="station"]["station"~"^(subway|light_rail)$"](area.fr);
-  node["public_transport"="station"]["subway"="yes"](area.fr);
-  node["railway"="tram_stop"](area.fr);
+  node["railway"="station"]["station"~"^(subway|light_rail)$"];
+  node["public_transport"="station"]["subway"="yes"];
+  node["railway"="tram_stop"];
 );
 out body;
 """
@@ -59,21 +62,34 @@ def _date_osm(tags: dict[str, str]) -> date | None:
     return None
 
 
-def telecharger() -> pl.DataFrame:
+def _requete(q: str) -> list[dict]:
     erreurs = []
-    for url in OVERPASS_URLS:
-        try:
-            r = httpx.post(url, data={"data": REQUETE}, headers=ENTETES, timeout=900)
-            r.raise_for_status()
-            elements = r.json()["elements"]
-            break
-        except (httpx.HTTPError, ValueError, KeyError) as e:
-            erreurs.append(f"{url} : {e}")
-            print(f"Échec {url} : {e}", flush=True)
-    else:
-        raise SystemExit("Aucun serveur Overpass n'a répondu :\n" + "\n".join(erreurs))
+    for essai in range(3):
+        for url in OVERPASS_URLS:
+            try:
+                r = httpx.post(url, data={"data": q}, headers=ENTETES, timeout=400)
+                r.raise_for_status()
+                return list(r.json()["elements"])
+            except (httpx.HTTPError, ValueError, KeyError) as e:
+                erreurs.append(f"{url} : {e}")
+                print(f"Échec {url} (essai {essai + 1}) : {e}", flush=True)
+        time.sleep(30 * (essai + 1))
+    raise SystemExit("Aucun serveur Overpass n'a répondu :\n" + "\n".join(erreurs))
+
+
+def telecharger() -> pl.DataFrame:
+    s0, w0, n0, e0 = EMPRISE
+    dl, dw = (n0 - s0) / TUILES, (e0 - w0) / TUILES
+    elements: dict[int, dict] = {}
+    for i in range(TUILES):
+        for j in range(TUILES):
+            box = dict(s=s0 + i * dl, w=w0 + j * dw, n=s0 + (i + 1) * dl, e=w0 + (j + 1) * dw)
+            els = _requete(REQUETE.format(**box))
+            elements.update({el["id"]: el for el in els})
+            print(f"tuile {i},{j} : {len(els)} nœuds", flush=True)
+            time.sleep(2)
     rows = []
-    for el in elements:
+    for el in elements.values():
         t = el.get("tags", {})
         mode = "tram" if t.get("railway") == "tram_stop" else "metro"
         rows.append({"nom": t.get("name"), "mode": mode, "lat": el["lat"], "lon": el["lon"], "ouverture": _date_osm(t)})
