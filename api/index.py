@@ -16,8 +16,11 @@ secteur chargé par l'estimation. Si la requête tombe sur une autre instance, l
 from __future__ import annotations
 
 import contextlib
+import hashlib
+import json
 import logging
 import math
+import os
 import sys
 import threading
 from collections import OrderedDict
@@ -77,6 +80,8 @@ def _zone(code_insee: str, lat: float, lon: float, dep: str) -> Zone:
             if cle in _zones:
                 return _zones[cle]
         z = charger_zone(cle[1], cle[2], code_insee, dep)
+        if not z.dpe_ok:  # zone dégradée (ADEME indisponible) : servie mais pas gardée, on retentera
+            return z
         with _verrou:
             _zones[cle] = z
             while len(_zones) > MAX_ZONES:
@@ -172,7 +177,12 @@ def _calcul(corps: EstimationIn) -> tuple[Zone, Bien, Estimation]:
 # ---------------------------------------------------------------- routes simples
 @app.get("/api/sante")
 def sante() -> dict:
-    return {"ok": True, "zones_en_cache": len(_zones), "loyers_en_cache": "t" in _loyers}
+    return {
+        "ok": True,
+        "zones_en_cache": len(_zones),
+        "loyers_en_cache": "t" in _loyers,
+        "cache_resultats": _cache_backend(),
+    }
 
 
 @app.get("/api/options")
@@ -256,8 +266,71 @@ def _bloc_loyer(corps: EstimationIn, z: Zone, est: Estimation) -> dict:
     })
 
 
+# ---------------------------------------------------------------- cache des résultats (24 h)
+# Même adresse, mêmes caractéristiques, même jour, même version déployée -> même résultat, quelle
+# que soit l'instance qui répond. Runtime Cache Vercel si disponible, sinon mémoire de l'instance.
+TTL_RESULTAT_S = 24 * 3600
+TAILLE_MAX_RESULTAT = 1_500_000  # octets (limite Runtime Cache : 2 Mo par entrée)
+
+
+def _cache_resultats() -> Any:
+    try:
+        from vercel.cache import RuntimeCache
+
+        return RuntimeCache(namespace="estimmo-estimation")
+    except Exception:  # paquet absent : pas de cache partagé
+        return None
+
+
+_resultats = _cache_resultats()
+
+
+def _cache_backend() -> str:
+    if _resultats is None:
+        return "aucun"
+    return "runtime" if os.getenv("RUNTIME_CACHE_ENDPOINT") and os.getenv("RUNTIME_CACHE_HEADERS") else "memoire"
+
+
+def _cle_resultat(corps: EstimationIn) -> str:
+    version = os.getenv("VERCEL_DEPLOYMENT_ID") or os.getenv("VERCEL_GIT_COMMIT_SHA") or "local"
+    brut = f"{version}|{date.today().isoformat()}|{corps.model_dump_json()}"
+    return hashlib.sha256(brut.encode()).hexdigest()
+
+
+def _lire_resultat(cle: str) -> dict | None:
+    if _resultats is None:
+        return None
+    try:
+        r = _resultats.get(cle)
+        return r if isinstance(r, dict) else None
+    except Exception as e:
+        log.warning("cache résultats illisible : %s", e)
+        return None
+
+
+def _ecrire_resultat(cle: str, res: dict) -> None:
+    if _resultats is None:
+        return
+    try:
+        if len(json.dumps(res, default=str)) <= TAILLE_MAX_RESULTAT:
+            _resultats.set(cle, res, {"ttl": TTL_RESULTAT_S, "tags": ["estimation"], "name": "estimation"})
+    except Exception as e:
+        log.warning("cache résultats non écrit : %s", e)
+
+
 @app.post("/api/estimation")
 def estimation(corps: EstimationIn) -> dict:
+    cle = _cle_resultat(corps)
+    deja = _lire_resultat(cle)
+    if deja is not None:
+        return deja
+    res, complet = _estimation(corps)
+    if complet:
+        _ecrire_resultat(cle, res)
+    return res
+
+
+def _estimation(corps: EstimationIn) -> tuple[dict, bool]:
     # La Carte des loyers (≈ 10 s au premier appel) se télécharge pendant le chargement du secteur.
     with ThreadPoolExecutor(max_workers=1) as ex:
         fut_loyers = ex.submit(_tables_loyers)
@@ -270,7 +343,7 @@ def estimation(corps: EstimationIn) -> dict:
     h = historique(z, b.type_local)
     h = h.filter(pl.col("ventes") >= 5) if len(h) else h
     bt = z.bt
-    return _propre({
+    res = _propre({
         "adresse": a.label,
         "estimation": {
             "prix": est.prix,
@@ -319,6 +392,8 @@ def estimation(corps: EstimationIn) -> dict:
             "couverture_dpe_m": z.couverture_dpe_m,
         },
     })
+    # résultat gardé seulement s'il est complet (DPE chargés, loyers disponibles)
+    return res, z.dpe_ok and "erreur" not in res.get("location", {})
 
 
 # ---------------------------------------------------------------- carte

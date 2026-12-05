@@ -126,10 +126,18 @@ Pour chaque secteur, on simule le passé :
 | % à ±10 % / ±20 % | part des ventes estimées à moins de 10 % / 20 % près |
 | Couverture 80 % | part des prix réels tombant dans la fourchette (cible : 80 %) |
 
-**Règle de décision** : LightGBM est retenu s'il réduit le MdAPE d'**au moins 1 point** et s'il fait
-mieux sur les maisons **et** sur les appartements (segments d'au moins 30 ventes). Sinon, les
-comparables restent la méthode, et le modèle sert seulement à corriger l'effet DPE/chauffage :
-$\text{prix} = \text{prix}_{\text{comparables}} \times (1 + \text{effet DPE})$.
+**Règle de décision** : soit $g$ le gain de MdAPE du LightGBM sur les comparables (en points). Si le
+gain n'est pas positif à la fois sur les maisons **et** sur les appartements (segments d'au moins 30
+ventes), les comparables restent la méthode. Sinon, la part du LightGBM est progressive :
+$w = \min(1, \max(0, (g - 0{,}5) / 1))$, soit 0 sous +0,5 pt, 1 au-delà de +1,5 pt (ancien seuil de
++1 pt = moitié-moitié), et l'estimation est la moyenne géométrique pondérée des deux méthodes
+(fourchette comprise). Côté comparables, le modèle corrige l'effet DPE/chauffage :
+$\text{prix}_{\text{comparables}} \times (1 + \text{effet DPE})$. Cette transition douce évite qu'un
+secteur dont le gain oscille autour du seuil fasse sauter l'estimation d'une méthode à l'autre.
+
+**Stabilité** : un même bien estimé le même jour sur la même version renvoie le même résultat (cache
+de 24 h partagé entre instances). Les DPE de l'ADEME sont rechargés avec relances ; s'ils restent
+indisponibles, l'estimation est faite sans eux, signalée par une alerte, et n'est pas mise en cache.
 
 ## 9. Fourchette à 80 % (prédiction conforme)
 

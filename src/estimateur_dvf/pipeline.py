@@ -19,7 +19,7 @@ import polars as pl
 
 from estimateur_dvf.cleaning.dvf import nettoyer, statistiques
 from estimateur_dvf.config import DEPARTEMENTS_EXCLUS, SETTINGS, Settings
-from estimateur_dvf.evaluation.backtest import ResultatBacktest, backtest
+from estimateur_dvf.evaluation.backtest import ResultatBacktest, backtest, poids_gbm
 from estimateur_dvf.features.build import FEATURES, LIBELLES, VoisinageRef, bien_frame, construire
 from estimateur_dvf.geo import haversine_m, to_h3
 from estimateur_dvf.ingestion import dpe as dpe_api
@@ -54,14 +54,28 @@ class Zone:
     bt: ResultatBacktest | None
     gbm: GBMQuantile | None
     annees: list[int] = field(default_factory=list)
+    dpe_ok: bool = True  # False si l'API ADEME n'a pas répondu (zone construite sans DPE)
 
     @property
     def date_ref(self) -> date:
         return self.ventes["date"].max()  # type: ignore[return-value]
 
     @property
+    def poids_gbm(self) -> float:
+        """Part du LightGBM dans l'estimation (0 = comparables seuls, 1 = LightGBM seul)."""
+        if self.bt is None or self.gbm is None:
+            return 0.0
+        g = SETTINGS.gbm
+        return poids_gbm(self.bt.gain_pt, self.bt.gain_stable, g.bascule_bas, g.bascule_haut)
+
+    @property
     def methode(self) -> str:
-        return "LightGBM" if self.bt is not None and self.bt.retenir_gbm and self.gbm else "Comparables"
+        w = self.poids_gbm
+        if w >= 1.0:
+            return "LightGBM"
+        if w <= 0.0:
+            return "Comparables"
+        return f"Mixte : {w:.0%} LightGBM, {1 - w:.0%} comparables"
 
 
 def charger_zone(
@@ -94,11 +108,13 @@ def charger_zone(
         d = haversine_m(lat, lon, ventes["lat"].to_numpy(), ventes["lon"].to_numpy())
         ventes = ventes.with_columns(pl.Series("_d", d)).sort("_d").head(MAX_VENTES_ZONE).drop("_d").sort("date")
 
+    dpe_ok = True
     try:
         dpe = dpe_api.dpe_autour(lat, lon, rayon_m=3_000)
-    except Exception as e:  # l'API ADEME peut être indisponible : on continue sans DPE
+    except Exception as e:  # l'API ADEME peut être indisponible : on continue sans DPE (signalé)
         log.warning("DPE indisponible : %s", e)
         dpe = pl.DataFrame(schema=dpe_api.SCHEMA)
+        dpe_ok = False
     ventes = rapprocher(ventes, dpe, s.matching)
     # zone réellement couverte par les DPE chargés (l'API renvoie les plus proches d'abord)
     d_v = haversine_m(lat, lon, ventes["lat"].to_numpy(), ventes["lon"].to_numpy())
@@ -116,7 +132,7 @@ def charger_zone(
     if len(ventes) >= s.gbm.min_train:
         X = construire(ventes, ref, s.gbm.k_voisins, exclure_soi=True)
         gbm = GBMQuantile(s.gbm).fit(X, np.log(ventes["ppm2"].to_numpy()))
-    return Zone(lat, lon, communes, ventes, index, ref, stats, taux, couverture, bt, gbm, annees)
+    return Zone(lat, lon, communes, ventes, index, ref, stats, taux, couverture, bt, gbm, annees, dpe_ok)
 
 
 @dataclass
@@ -219,14 +235,17 @@ def estimer_bien(zone: Zone, b: Bien, s: Settings = SETTINGS) -> Estimation:
             for c in ("etiquette_dpe", "energie_chauffage", "installation_chauffage", "periode_construction"):
                 X0[:, FEATURES.index(c)] = np.nan
             effet_dpe = float(math.exp(gmid[0] - zone.gbm.predict(X0)[1][0]) - 1)
-        if zone.methode == "LightGBM":
-            prix = prix_g
-            lo = math.exp(glo[0] - m_g) * b.surface
-            hi = math.exp(ghi[0] + m_g) * b.surface
-        elif effet_dpe is not None:
-            # Comparables retenus : le ML sert seulement à ajuster l'effet DPE/chauffage
+        if effet_dpe is not None:
+            # Côté comparables, le ML sert seulement à ajuster l'effet DPE/chauffage
             k = 1 + effet_dpe
             prix, lo, hi = prix_c * k, lo_c * k, hi_c * k
+        w = zone.poids_gbm
+        if w > 0.0:
+            # moyenne géométrique pondérée : w = 1 -> LightGBM seul, 0 < w < 1 -> transition douce
+            g_lo, g_hi = math.exp(glo[0] - m_g) * b.surface, math.exp(ghi[0] + m_g) * b.surface
+            prix = math.exp(w * math.log(prix_g) + (1 - w) * math.log(prix))
+            lo = math.exp(w * math.log(g_lo) + (1 - w) * math.log(lo))
+            hi = math.exp(w * math.log(g_hi) + (1 - w) * math.log(hi))
 
     lo, hi = min(lo, prix), max(hi, prix)
     score, label = _confiance(rc.n, rc.rayon_m, (hi - lo) / prix)
@@ -234,6 +253,11 @@ def estimer_bien(zone: Zone, b: Bien, s: Settings = SETTINGS) -> Estimation:
         alertes.append("Bien atypique (très grande surface ou grand terrain) : peu de ventes vraiment comparables.")
     if rc.rayon_m is None or rc.rayon_m >= 2_000:
         alertes.append("Peu de ventes à proximité : les comparables ont été cherchés loin du bien.")
+    if not zone.dpe_ok:
+        alertes.append(
+            "Les données DPE de l'ADEME n'ont pas pu être chargées : estimation faite sans l'effet "
+            "du DPE. Relancez l'estimation dans quelques minutes pour un résultat complet."
+        )
     if label == "Faible":
         alertes.append("Confiance faible : retenez surtout la fourchette, pas le chiffre central.")
 

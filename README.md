@@ -22,9 +22,9 @@ Spécification : [docs/SPEC_estimateur_immobilier_DVF.md](docs/SPEC_estimateur_i
 6. **Niveau 1 — LightGBM quantile** (§3.2) sur log(prix/m²) : coordonnées + rotations, « prix du
    quartier » (k plus proches ventes **antérieures**, hors bien lui-même), bien, DPE, date.
 7. **Validation temporelle** (§3.3) sur les 6 derniers mois : MdAPE, % à ±10/20 %, couverture de la
-   fourchette, par segment et sur les seules ventes avec DPE. Le ML n'est retenu que s'il gagne
-   ≥ 1 pt de MdAPE de façon stable ; sinon les comparables restent la méthode, et le ML sert
-   seulement à ajuster l'effet DPE/chauffage.
+   fourchette, par segment et sur les seules ventes avec DPE. Le poids du ML croît de 0 à 1
+   quand son gain de MdAPE (stable par segment) passe de +0,5 à +1,5 pt, sans bascule brutale ;
+   côté comparables, le ML sert seulement à ajuster l'effet DPE/chauffage.
 8. **Fourchette à 80 %** calibrée par prédiction conforme (CQR), **SHAP** (TreeSHAP natif LightGBM),
    indice de confiance, évolution du prix/m² local.
 9. **Ventes autour du bien** sur une carte cliquable (une par une avec fiche détaillée, ou par carreau H3 ;

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import httpx
 import polars as pl
 
@@ -98,11 +100,20 @@ def _rows_to_frame(rows: list[dict]) -> pl.DataFrame:
     ).select(list(SCHEMA))
 
 
-def _get(params: dict) -> list[dict]:
-    with httpx.Client(timeout=HTTP_TIMEOUT, headers={"User-Agent": USER_AGENT}) as c:
-        r = c.get(DPE_DATASET_URL, params=params)
-        r.raise_for_status()
-        return r.json().get("results", [])
+def _get(params: dict, essais: int = 3) -> list[dict]:
+    """GET sur l'API ADEME, relancé en cas d'erreur passagère (délai, 5xx, 429)."""
+    for i in range(essais):
+        try:
+            with httpx.Client(timeout=HTTP_TIMEOUT, headers={"User-Agent": USER_AGENT}) as c:
+                r = c.get(DPE_DATASET_URL, params=params)
+                r.raise_for_status()
+                return r.json().get("results", [])
+        except (httpx.TransportError, httpx.HTTPStatusError) as e:
+            definitif = isinstance(e, httpx.HTTPStatusError) and e.response.status_code < 500 and e.response.status_code != 429
+            if definitif or i == essais - 1:
+                raise
+            time.sleep(1.5 * (i + 1))
+    return []
 
 
 def dpe_autour(lat: float, lon: float, rayon_m: float, max_n: int = 10_000) -> pl.DataFrame:

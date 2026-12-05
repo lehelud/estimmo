@@ -7,6 +7,7 @@ du jeu de test ne voient QUE les ventes antérieures à T.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -42,6 +43,8 @@ class ResultatBacktest:
     tableau: pl.DataFrame = field(default_factory=pl.DataFrame)
     retenir_gbm: bool = False
     motif: str = ""
+    gain_pt: float | None = None  # MdAPE comparables - MdAPE LightGBM (points)
+    gain_stable: bool = False
 
 
 def _segments(test: pl.DataFrame) -> list[tuple[str, pl.DataFrame]]:
@@ -123,6 +126,7 @@ def backtest(ventes: pl.DataFrame, s: Settings = SETTINGS, max_test: int = 800, 
     tab = pl.DataFrame(rows)
 
     retenir, motif = False, "Pas assez de ventes pour entraîner le modèle ML : comparables seuls."
+    g, stable = None, False
     if has_gbm and len(tab):
         piv = {(r["segment"], r["methode"]): r for r in tab.iter_rows(named=True)}
         g = piv[("Ensemble", "Comparables")]["MdAPE"] - piv[("Ensemble", "LightGBM")]["MdAPE"]
@@ -131,10 +135,28 @@ def backtest(ventes: pl.DataFrame, s: Settings = SETTINGS, max_test: int = 800, 
             for seg in ("Maison", "Appartement")
             if (seg, "LightGBM") in piv and piv[(seg, "LightGBM")]["n"] >= 30
         )
-        retenir = g >= 1.0 and stable
-        motif = (
-            f"Gain MdAPE {g:+.1f} pt, stable par segment : LightGBM retenu."
-            if retenir
-            else f"Gain MdAPE {g:+.1f} pt{'' if stable else ', instable par segment'} : comparables retenus (seuil : +1 pt et gain stable)."
-        )
-    return ResultatBacktest(cutoff, test, marge_comp, marge_gbm, tab, retenir, motif)
+        w = poids_gbm(g, stable, s.gbm.bascule_bas, s.gbm.bascule_haut)
+        retenir = w >= 1.0
+        if not stable:
+            motif = f"Gain MdAPE {g:+.1f} pt, instable par segment : comparables retenus."
+        elif w >= 1.0:
+            motif = f"Gain MdAPE {g:+.1f} pt, stable par segment : LightGBM retenu."
+        elif w <= 0.0:
+            motif = f"Gain MdAPE {g:+.1f} pt : comparables retenus (LightGBM seul au-delà de +{s.gbm.bascule_haut:g} pt)."
+        else:
+            motif = (
+                f"Gain MdAPE {g:+.1f} pt, entre +{s.gbm.bascule_bas:g} et +{s.gbm.bascule_haut:g} pt : "
+                f"moyenne des deux méthodes, pondérée à {w:.0%} pour le LightGBM (évite une bascule brutale)."
+            )
+    return ResultatBacktest(cutoff, test, marge_comp, marge_gbm, tab, retenir, motif, g, stable)
+
+
+def poids_gbm(gain_pt: float | None, stable: bool, bas: float, haut: float) -> float:
+    """Part du LightGBM dans l'estimation : 0 sous `bas`, 1 au-delà de `haut`, linéaire entre les deux.
+
+    Remplace l'ancien interrupteur à +1 pt : un secteur dont le gain oscille autour du seuil
+    (données rechargées, nouveaux DPE) ne fait plus sauter l'estimation d'une méthode à l'autre.
+    """
+    if gain_pt is None or not stable or math.isnan(gain_pt):
+        return 0.0
+    return float(min(1.0, max(0.0, (gain_pt - bas) / (haut - bas))))

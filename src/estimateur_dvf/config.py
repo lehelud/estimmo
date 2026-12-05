@@ -81,6 +81,10 @@ class GBMParams:
     k_voisins: int = 10
     min_train: int = 300
     min_test: int = 50
+    # Choix de méthode progressif : comparables seuls sous +bascule_bas pt de gain MdAPE,
+    # LightGBM seul au-delà de +bascule_haut pt, moyenne pondérée entre les deux (centre = ancien seuil de +1 pt)
+    bascule_bas: float = 0.5
+    bascule_haut: float = 1.5
 
 
 @dataclass(frozen=True)
