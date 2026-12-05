@@ -1,0 +1,63 @@
+{'dep': '35', 'secteur': 0, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 431.3500771846644, 'comparables': 11.202729503683894, 'gbm_sans': 11.079893334206348, 'gbm_avec': 10.032437793651203, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 1.047455540555145}
+{'dep': '35', 'secteur': 1, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 266.3692779023046, 'comparables': 13.645029125596874, 'gbm_sans': 15.21016012252136, 'gbm_avec': 15.466884874193898, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': -0.2567247516725377}
+{'dep': '35', 'secteur': 2, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 312.0717363563586, 'comparables': 13.468227077022366, 'gbm_sans': 12.696702096076844, 'gbm_avec': 12.030812465550866, 'retenu_sans': False, 'retenu_avec': True, 'gain_pt': 0.665889630525978}
+{'dep': '35', 'secteur': 3, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 716.4313898379221, 'comparables': 12.83489697547791, 'gbm_sans': 10.69094278593068, 'gbm_avec': 10.511681622841387, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': 0.17926116308929352}
+{'dep': '35', 'secteur': 4, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 346.204298194855, 'comparables': 11.521706258562043, 'gbm_sans': 8.966983628722817, 'gbm_avec': 8.641693342539856, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': 0.32529028618296074}
+{'dep': '35', 'secteur': 5, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 645.7641348396922, 'comparables': 10.524996676083049, 'gbm_sans': 9.206342051017685, 'gbm_avec': 9.990007461882222, 'retenu_sans': True, 'retenu_avec': False, 'gain_pt': -0.7836654108645362}
+{'dep': '35', 'secteur': 6, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 10.407136905738525, 'gbm_sans': 10.085332371239328, 'gbm_avec': 10.351295461227533, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': -0.2659630899882046}
+{'dep': '35', 'secteur': 7, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 718.2837777086785, 'comparables': 11.55321757325343, 'gbm_sans': 11.036598943304158, 'gbm_avec': 9.741203374124991, 'retenu_sans': False, 'retenu_avec': True, 'gain_pt': 1.295395569179167}
+{'dep': '35', 'secteur': 8, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 16.881477075277008, 'gbm_sans': 17.13388007277341, 'gbm_avec': 17.13388007277341, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.0}
+{'dep': '35', 'secteur': 9, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 13.098413155090933, 'gbm_sans': 11.468955360623658, 'gbm_avec': 11.468955360623658, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': 0.0}
+{'dep': '35', 'secteur': 10, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 11.28824189834607, 'gbm_sans': 8.173978530146156, 'gbm_avec': 8.173978530146156, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.0}
+{'dep': '35', 'secteur': 11, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 716.7008066540634, 'comparables': 12.169023179442497, 'gbm_sans': 10.673793314961772, 'gbm_avec': 10.113682117164908, 'retenu_sans': False, 'retenu_avec': True, 'gain_pt': 0.5601111977968642}
+{'dep': '69', 'secteur': 0, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 17.834111646477552, 'gbm_sans': 15.963912827456308, 'gbm_avec': 15.963912827456308, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.0}
+{'dep': '69', 'secteur': 1, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 443.15041343744974, 'comparables': 15.977427126542315, 'gbm_sans': 9.443528219701307, 'gbm_avec': 9.379196409544328, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': 0.06433181015697897}
+{'dep': '69', 'secteur': 2, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 219.22207922746907, 'comparables': 11.508678506538923, 'gbm_sans': 9.901265670103497, 'gbm_avec': 9.782180255630655, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': 0.11908541447284193}
+{'dep': '69', 'secteur': 3, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 15.53946875368296, 'gbm_sans': 16.507505232370143, 'gbm_avec': 16.507505232370143, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.0}
+{'dep': '69', 'secteur': 4, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 685.718862452532, 'comparables': 10.17645196849716, 'gbm_sans': 10.255147768199528, 'gbm_avec': 10.284643355219641, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': -0.029495587020113234}
+{'dep': '69', 'secteur': 5, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 177.96377425500265, 'comparables': 14.867350073070135, 'gbm_sans': 11.838001716741433, 'gbm_avec': 13.418084374578019, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': -1.580082657836586}
+{'dep': '69', 'secteur': 6, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 549.958780168133, 'comparables': 14.363585399498485, 'gbm_sans': 10.162000888568052, 'gbm_avec': 10.451614295728689, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': -0.2896134071606369}
+{'dep': '69', 'secteur': 7, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 359.4812441147496, 'comparables': 13.676013097446877, 'gbm_sans': 13.113431112571202, 'gbm_avec': 12.890569857839102, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.22286125473210028}
+{'dep': '69', 'secteur': 8, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 15.4761681142277, 'gbm_sans': 14.571341037944435, 'gbm_avec': 14.202489173252571, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.36885186469186415}
+{'dep': '69', 'secteur': 9, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 17.644006048819126, 'gbm_sans': 13.072156378145516, 'gbm_avec': 13.072156378145516, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': 0.0}
+{'dep': '69', 'secteur': 10, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 17.42354167603091, 'gbm_sans': 13.024386456679112, 'gbm_avec': 13.024386456679112, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': 0.0}
+{'dep': '69', 'secteur': 11, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 227.84173521159943, 'comparables': 14.023018703661197, 'gbm_sans': 12.916302144578786, 'gbm_avec': 12.926413016575836, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': -0.010110871997049742}
+{'dep': '33', 'secteur': 0, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 924.2194261620756, 'comparables': 11.812132325067976, 'gbm_sans': 8.708087514519173, 'gbm_avec': 9.39632425197193, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': -0.6882367374527565}
+{'dep': '33', 'secteur': 1, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 225.92320313347926, 'comparables': 15.37844694926359, 'gbm_sans': 15.263685922571165, 'gbm_avec': 14.821286173153952, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.4423997494172127}
+{'dep': '33', 'secteur': 2, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 441.07699059471406, 'comparables': 8.424253259059725, 'gbm_sans': 9.101143248429644, 'gbm_avec': 8.516693346773227, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.5844499016564164}
+{'dep': '33', 'secteur': 3, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 388.39463574777875, 'comparables': 20.13052205934693, 'gbm_sans': 14.774857238656075, 'gbm_avec': 13.618298487592812, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': 1.1565587510632636}
+{'dep': '33', 'secteur': 4, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 264.8988488370827, 'comparables': 15.911684732374958, 'gbm_sans': 13.140323998367887, 'gbm_avec': 13.206924973927038, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': -0.06660097555915101}
+{'dep': '33', 'secteur': 5, 'centre': 'desservi', 'n': 2000, 'dist_med_m': 459.98444781255705, 'comparables': 11.154258797270025, 'gbm_sans': 11.455838515272983, 'gbm_avec': 10.45851308178797, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.9973254334850132}
+{'dep': '33', 'secteur': 6, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 18.77464043750817, 'gbm_sans': 18.25481470408288, 'gbm_avec': 18.25481470408288, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.0}
+{'dep': '33', 'secteur': 7, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 17.780915390198043, 'gbm_sans': 19.02931004913701, 'gbm_avec': 19.02931004913701, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.0}
+{'dep': '33', 'secteur': 8, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 612.8723860241084, 'comparables': 12.265734342812943, 'gbm_sans': 10.997024848238581, 'gbm_avec': 10.832700272348868, 'retenu_sans': True, 'retenu_avec': True, 'gain_pt': 0.1643245758897134}
+{'dep': '33', 'secteur': 9, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 15.826763102932286, 'gbm_sans': 16.371425804782845, 'gbm_avec': 14.790265194656321, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 1.581160610126524}
+{'dep': '33', 'secteur': 10, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 3000.0, 'comparables': 15.108822215583551, 'gbm_sans': 14.052261545956762, 'gbm_avec': 14.052261545956762, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.0}
+{'dep': '33', 'secteur': 11, 'centre': 'aléatoire', 'n': 2000, 'dist_med_m': 337.67247736335094, 'comparables': 16.59368939694162, 'gbm_sans': 16.2612982818227, 'gbm_avec': 15.698666193894834, 'retenu_sans': False, 'retenu_avec': False, 'gain_pt': 0.5626320879278666}
+shape: (36, 11)
+┌─────┬─────────┬───────────┬──────┬───┬───────────┬─────────────┬─────────────┬───────────┐
+│ dep ┆ secteur ┆ centre    ┆ n    ┆ … ┆ gbm_avec  ┆ retenu_sans ┆ retenu_avec ┆ gain_pt   │
+│ --- ┆ ---     ┆ ---       ┆ ---  ┆   ┆ ---       ┆ ---         ┆ ---         ┆ ---       │
+│ str ┆ i64     ┆ str       ┆ i64  ┆   ┆ f64       ┆ bool        ┆ bool        ┆ f64       │
+╞═════╪═════════╪═══════════╪══════╪═══╪═══════════╪═════════════╪═════════════╪═══════════╡
+│ 35  ┆ 0       ┆ desservi  ┆ 2000 ┆ … ┆ 10.032438 ┆ false       ┆ false       ┆ 1.047456  │
+│ 35  ┆ 1       ┆ desservi  ┆ 2000 ┆ … ┆ 15.466885 ┆ false       ┆ false       ┆ -0.256725 │
+│ 35  ┆ 2       ┆ desservi  ┆ 2000 ┆ … ┆ 12.030812 ┆ false       ┆ true        ┆ 0.66589   │
+│ 35  ┆ 3       ┆ desservi  ┆ 2000 ┆ … ┆ 10.511682 ┆ true        ┆ true        ┆ 0.179261  │
+│ 35  ┆ 4       ┆ desservi  ┆ 2000 ┆ … ┆ 8.641693  ┆ true        ┆ true        ┆ 0.32529   │
+│ …   ┆ …       ┆ …         ┆ …    ┆ … ┆ …         ┆ …           ┆ …           ┆ …         │
+│ 33  ┆ 7       ┆ aléatoire ┆ 2000 ┆ … ┆ 19.02931  ┆ false       ┆ false       ┆ 0.0       │
+│ 33  ┆ 8       ┆ aléatoire ┆ 2000 ┆ … ┆ 10.8327   ┆ true        ┆ true        ┆ 0.164325  │
+│ 33  ┆ 9       ┆ aléatoire ┆ 2000 ┆ … ┆ 14.790265 ┆ false       ┆ false       ┆ 1.581161  │
+│ 33  ┆ 10      ┆ aléatoire ┆ 2000 ┆ … ┆ 14.052262 ┆ false       ┆ false       ┆ 0.0       │
+│ 33  ┆ 11      ┆ aléatoire ┆ 2000 ┆ … ┆ 15.698666 ┆ false       ┆ false       ┆ 0.562632  │
+└─────┴─────────┴───────────┴──────┴───┴───────────┴─────────────┴─────────────┴───────────┘
+shape: (2, 6)
+┌───────────┬──────────┬────────────────┬────────────────────────┬─────────────┬─────────────┐
+│ centre    ┆ secteurs ┆ gain_median_pt ┆ part_secteurs_gagnants ┆ retenu_sans ┆ retenu_avec │
+│ ---       ┆ ---      ┆ ---            ┆ ---                    ┆ ---         ┆ ---         │
+│ str       ┆ u32      ┆ f64            ┆ f64                    ┆ u32         ┆ u32         │
+╞═══════════╪══════════╪════════════════╪════════════════════════╪═════════════╪═════════════╡
+│ aléatoire ┆ 18       ┆ 0.0            ┆ 0.388889               ┆ 5           ┆ 7           │
+│ desservi  ┆ 18       ┆ 0.091709       ┆ 0.555556               ┆ 9           ┆ 9           │
+└───────────┴──────────┴────────────────┴────────────────────────┴─────────────┴─────────────┘
