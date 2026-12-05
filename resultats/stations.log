@@ -1,11 +1,53 @@
-Échec https://overpass-api.de/api/interpreter : Server error '502 Bad Gateway' for url 'https://overpass-api.de/api/interpreter'
+Échec https://overpass-api.de/api/interpreter (essai 1) : Server error '502 Bad Gateway' for url 'https://overpass-api.de/api/interpreter'
 For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502
-Échec https://overpass.kumi.systems/api/interpreter : Expecting value: line 1 column 1 (char 0)
-Échec https://maps.mail.ru/osm/tools/overpass/api/interpreter : Server error '504 Gateway Time-out' for url 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
-For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/504
-Aucun serveur Overpass n'a répondu :
-https://overpass-api.de/api/interpreter : Server error '502 Bad Gateway' for url 'https://overpass-api.de/api/interpreter'
+Échec https://overpass.kumi.systems/api/interpreter (essai 1) : Expecting value: line 1 column 1 (char 0)
+tuile 0,0 : 135 nœuds
+tuile 0,1 : 399 nœuds
+Échec https://overpass-api.de/api/interpreter (essai 1) : Server error '502 Bad Gateway' for url 'https://overpass-api.de/api/interpreter'
 For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502
-https://overpass.kumi.systems/api/interpreter : Expecting value: line 1 column 1 (char 0)
-https://maps.mail.ru/osm/tools/overpass/api/interpreter : Server error '504 Gateway Time-out' for url 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+Échec https://overpass.kumi.systems/api/interpreter (essai 1) : Expecting value: line 1 column 1 (char 0)
+tuile 0,2 : 409 nœuds
+Échec https://overpass-api.de/api/interpreter (essai 1) : Server error '502 Bad Gateway' for url 'https://overpass-api.de/api/interpreter'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502
+tuile 0,3 : 97 nœuds
+tuile 1,0 : 0 nœuds
+Échec https://overpass-api.de/api/interpreter (essai 1) : Server error '502 Bad Gateway' for url 'https://overpass-api.de/api/interpreter'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502
+Échec https://overpass.kumi.systems/api/interpreter (essai 1) : Expecting value: line 1 column 1 (char 0)
+tuile 1,1 : 279 nœuds
+Échec https://overpass-api.de/api/interpreter (essai 1) : Server error '502 Bad Gateway' for url 'https://overpass-api.de/api/interpreter'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502
+Échec https://overpass.kumi.systems/api/interpreter (essai 1) : Expecting value: line 1 column 1 (char 0)
+tuile 1,2 : 631 nœuds
+tuile 1,3 : 1627 nœuds
+tuile 2,0 : 274 nœuds
+tuile 2,1 : 321 nœuds
+Échec https://overpass-api.de/api/interpreter (essai 1) : Server error '502 Bad Gateway' for url 'https://overpass-api.de/api/interpreter'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502
+Échec https://overpass.kumi.systems/api/interpreter (essai 1) : Expecting value: line 1 column 1 (char 0)
+Échec https://maps.mail.ru/osm/tools/overpass/api/interpreter (essai 1) : Server error '504 Gateway Time-out' for url 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
 For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/504
+tuile 2,2 : 106 nœuds
+Échec https://overpass-api.de/api/interpreter (essai 1) : Server error '502 Bad Gateway' for url 'https://overpass-api.de/api/interpreter'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502
+Échec https://overpass.kumi.systems/api/interpreter (essai 1) : Expecting value: line 1 column 1 (char 0)
+tuile 2,3 : 1632 nœuds
+tuile 3,0 : 7 nœuds
+tuile 3,1 : 248 nœuds
+Échec https://overpass-api.de/api/interpreter (essai 1) : Server error '502 Bad Gateway' for url 'https://overpass-api.de/api/interpreter'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502
+Échec https://overpass.kumi.systems/api/interpreter (essai 1) : Expecting value: line 1 column 1 (char 0)
+Échec https://maps.mail.ru/osm/tools/overpass/api/interpreter (essai 1) : Server error '504 Gateway Time-out' for url 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/504
+tuile 3,2 : 2338 nœuds
+tuile 3,3 : 2212 nœuds
+shape: (2, 3)
+┌───────┬──────┬───────────┐
+│ mode  ┆ len  ┆ avec_date │
+│ ---   ┆ ---  ┆ ---       │
+│ str   ┆ u32  ┆ u32       │
+╞═══════╪══════╪═══════════╡
+│ metro ┆ 1195 ┆ 234       │
+│ tram  ┆ 5158 ┆ 515       │
+└───────┴──────┴───────────┘
+6353 stations -> /home/runner/work/estimmo/estimmo/src/estimateur_dvf/data/stations_tc.parquet
