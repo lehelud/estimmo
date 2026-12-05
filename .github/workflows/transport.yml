@@ -1,0 +1,51 @@
+# Construit le fichier des stations métro/tram (OpenStreetMap) et, si le message de commit
+# contient [ab], compare le modèle avec et sans la variable transport. Les résultats sont
+# commités sur la branche (le commit du bot ne relance pas le workflow).
+name: transport
+
+on:
+  push:
+    branches: [feat/proximite-transport]
+    paths:
+      - .github/workflows/transport.yml
+      - scripts/**
+      - src/estimateur_dvf/transport.py
+
+permissions:
+  contents: write
+
+jobs:
+  stations-et-ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --python 3.12
+
+      - name: Stations métro / tram
+        run: |
+          mkdir -p resultats
+          uv run python scripts/construire_stations.py --ouvertures scripts/ouvertures_stations.csv 2>&1 | tee resultats/stations.log
+          uv run python -c "
+          import polars as pl
+          df = pl.read_parquet('src/estimateur_dvf/data/stations_tc.parquet')
+          df.write_csv('resultats/stations_tc.csv')
+          "
+
+      - name: Comparaison avec / sans transport
+        if: contains(github.event.head_commit.message, '[ab]')
+        run: |
+          uv run python scripts/ab_transport.py --dep 35 --dep 69 --dep 33 --secteurs 12 --cache data 2>&1 \
+            | grep -v -i warn | tee resultats/ab_transport.log
+          cp data/ab_transport.csv resultats/ab_transport.csv
+
+      - name: Commit des résultats
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f src/estimateur_dvf/data/stations_tc.parquet resultats || true
+          git commit -m "Résultats du workflow transport (${GITHUB_SHA::7})" || exit 0
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
