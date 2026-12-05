@@ -28,7 +28,7 @@ from estimateur_dvf.config import SETTINGS
 from estimateur_dvf.evaluation.backtest import backtest
 from estimateur_dvf.geo import haversine_m
 from estimateur_dvf.ingestion import dvf
-from estimateur_dvf.transport import charger_stations
+from estimateur_dvf.transport import charger_stations, distance_station
 
 
 def _ventes(dep: str, cache: Path) -> pl.DataFrame:
@@ -73,7 +73,11 @@ def main() -> None:
         for k, (type_c, clat, clon) in enumerate(centres):
             d = haversine_m(clat, clon, lat, lon)
             zone = v.with_columns(pl.Series("_d", d)).sort("_d").head(a.taille).drop("_d").sort("date")
-            r_sans, r_avec = backtest(zone, sans), backtest(zone, avec)
+            try:
+                r_sans, r_avec = backtest(zone, sans), backtest(zone, avec)
+            except Exception as e:  # un secteur atypique ne doit pas arrêter la comparaison
+                print(f"secteur {dep}/{k} ignoré : {e}", flush=True)
+                continue
             if r_sans is None or r_avec is None or not len(r_avec.tableau):
                 continue
             ligne = {
@@ -81,6 +85,7 @@ def main() -> None:
                 "secteur": k,
                 "centre": type_c,
                 "n": len(zone),
+                "dist_med_m": float(np.median(distance_station(zone["lat"].to_numpy(), zone["lon"].to_numpy(), zone["date"].to_numpy()))),
                 "comparables": _mdape(r_avec, "Comparables"),
                 "gbm_sans": _mdape(r_sans, "LightGBM"),
                 "gbm_avec": _mdape(r_avec, "LightGBM"),

@@ -45,8 +45,9 @@ TUILES = 4
 REQUETE = """
 [out:json][timeout:300][bbox:{s},{w},{n},{e}];
 (
-  node["railway"="station"]["station"~"^(subway|light_rail)$"];
-  node["public_transport"="station"]["subway"="yes"];
+  node["station"~"^(subway|light_rail)$"];
+  node["public_transport"~"^(station|stop_position)$"]["subway"="yes"];
+  node["railway"="stop"]["subway"="yes"];
   node["railway"="tram_stop"];
 );
 out body;
@@ -115,8 +116,11 @@ def appliquer_ouvertures(df: pl.DataFrame, path: Path) -> pl.DataFrame:
     ov = pl.read_csv(path, try_parse_dates=True, comment_prefix="#")
     ouv = df["ouverture"].to_list()
     lat, lon = df["lat"].to_numpy(), df["lon"].to_numpy()
+    noms = np.array([(n or "").casefold() for n in df["nom"].to_list()])
     for r in ov.iter_rows(named=True):
         dans = haversine_m(float(r["lat"]), float(r["lon"]), lat, lon) <= float(r["rayon_m"])
+        if r["nom"]:
+            dans &= noms == str(r["nom"]).casefold()
         for i in np.flatnonzero(dans):
             ouv[i] = r["ouverture"]
     return df.with_columns(pl.Series("ouverture", ouv, dtype=pl.Date))

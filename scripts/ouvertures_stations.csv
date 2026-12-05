@@ -1,4 +1,18 @@
-# Dates d'ouverture des stations récentes (à compléter) : toute station à moins de rayon_m du point prend cette date.
-# Préférer une ligne par station (rayon ~100 m) : un grand rayon toucherait aussi les stations d'autres lignes.
-# Exemple : nom,lat,lon,rayon_m,ouverture  ->  Station X ligne b,48.1000,-1.6500,100,2022-09-20
+# Dates d'ouverture des stations récentes. Toute station portant ce nom (casse ignorée ; nom vide = toutes)
+# à moins de rayon_m du point prend cette date. Les stations de correspondance avec une ligne plus
+# ancienne (ex. Rennes : Gares, Sainte-Anne) ne sont pas listées.
 nom,lat,lon,rayon_m,ouverture
+# Rennes, métro ligne b (mise en service le 20/09/2022)
+Saint-Jacques - Gaîté,48.11,-1.68,15000,2022-09-20
+La Courrouze,48.11,-1.68,15000,2022-09-20
+Cleunay,48.11,-1.68,15000,2022-09-20
+Mabilais,48.11,-1.68,15000,2022-09-20
+Colombier,48.11,-1.68,15000,2022-09-20
+Saint-Germain,48.11,-1.68,15000,2022-09-20
+Jules Ferry,48.11,-1.68,15000,2022-09-20
+Gros-Chêne,48.11,-1.68,15000,2022-09-20
+Les Gayeulles,48.11,-1.68,15000,2022-09-20
+Joliot-Curie - Chateaubriand,48.11,-1.68,15000,2022-09-20
+Beaulieu - Université,48.11,-1.68,15000,2022-09-20
+Atalante,48.11,-1.68,15000,2022-09-20
+Cesson - Viasilva,48.11,-1.68,15000,2022-09-20
