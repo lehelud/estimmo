@@ -145,6 +145,49 @@ function saisieInitiale(r: Resultat, bien: BienSaisi): Saisie {
   };
 }
 
+// ---------------------------------------------------------------- sauvegarde dans le navigateur
+// Une saisie par bien (adresse + type + surface + pièces), gardée dans le localStorage de ce navigateur
+// uniquement : rien n'est envoyé au serveur. Le stockage peut être indisponible (navigation privée) : on ignore.
+const PREFIXE = "estimmo:avis:";
+const VERSION = 1;
+
+function cleAvis(adresse: Adresse, bien: BienSaisi) {
+  return `${PREFIXE}${adresse.label}|${bien.type_local}|${bien.surface}|${bien.pieces}`;
+}
+
+function lireSauvegarde(cle: string, defaut: Saisie): { saisie: Saisie; date: string } | null {
+  try {
+    const brut = window.localStorage.getItem(cle);
+    if (!brut) return null;
+    const d = JSON.parse(brut) as { v: number; date: string; saisie: Partial<Saisie> };
+    if (d.v !== VERSION || !d.saisie) return null;
+    // fusion avec les valeurs par défaut : un champ ajouté depuis la sauvegarde garde sa valeur par défaut
+    const ajustements = defaut.ajustements.map((a) => {
+      const x = d.saisie.ajustements?.find((y) => y.id === a.id);
+      return x ? { ...a, pct: x.pct, actif: x.actif } : a;
+    });
+    return { saisie: { ...defaut, ...d.saisie, ajustements, offres: d.saisie.offres ?? [] }, date: d.date };
+  } catch {
+    return null;
+  }
+}
+
+function ecrireSauvegarde(cle: string, saisie: Saisie) {
+  try {
+    window.localStorage.setItem(cle, JSON.stringify({ v: VERSION, date: new Date().toISOString(), saisie }));
+  } catch {
+    /* stockage plein ou interdit : l'avis fonctionne sans sauvegarde */
+  }
+}
+
+function effacerSauvegarde(cle: string) {
+  try {
+    window.localStorage.removeItem(cle);
+  } catch {
+    /* rien à faire */
+  }
+}
+
 // ---------------------------------------------------------------- calcul de l'avis
 export interface CalculAvis {
   methode: Methode | undefined;
@@ -235,7 +278,28 @@ interface Props {
 }
 
 export default function AvisValeur({ r, adresse, bien, visible }: Props) {
+  const cle = cleAvis(adresse, bien);
   const [s, setS] = useState<Saisie>(() => saisieInitiale(r, bien));
+  const [reprise, setReprise] = useState<string | null>(null);
+  const [pret, setPret] = useState(false);
+  // reprise d'un avis enregistré (après le premier rendu : localStorage n'existe que dans le navigateur)
+  useEffect(() => {
+    const sv = lireSauvegarde(cle, saisieInitiale(r, bien));
+    if (sv) {
+      setS(sv.saisie);
+      setReprise(sv.date);
+    }
+    setPret(true);
+  }, [cle, r, bien]);
+  useEffect(() => {
+    if (pret) ecrireSauvegarde(cle, s);
+  }, [cle, s, pret]);
+  function reinitialiser() {
+    if (!window.confirm("Effacer la saisie de cet avis (annexes, ajustements, offres) et repartir des valeurs par défaut ?")) return;
+    effacerSauvegarde(cle);
+    setS(saisieInitiale(r, bien));
+    setReprise(null);
+  }
   const maj = <K extends keyof Saisie>(k: K, v: Saisie[K]) => setS((x) => ({ ...x, [k]: v }));
 
   // filtres de la carte des comparables
@@ -351,11 +415,17 @@ export default function AvisValeur({ r, adresse, bien, visible }: Props) {
       <div className="avis-barre">
         <p className="note" style={{ margin: 0 }}>
           Complétez les informations ci-dessous : l&apos;avis se met à jour en direct. Les valeurs par défaut des annexes et des
-          ajustements sont des repères à adapter.
+          ajustements sont des repères à adapter. Saisie enregistrée automatiquement dans ce navigateur
+          {reprise ? ` (avis repris, dernière modification le ${dateFr(reprise)})` : ""}.
         </p>
-        <button className="bouton bouton-secondaire" type="button" onClick={imprimer}>
-          🖨️ Exporter en PDF
-        </button>
+        <div className="avis-actions">
+          <button className="bouton bouton-secondaire" type="button" onClick={reinitialiser}>
+            Réinitialiser
+          </button>
+          <button className="bouton bouton-secondaire" type="button" onClick={imprimer}>
+            🖨️ Exporter en PDF
+          </button>
+        </div>
       </div>
 
       <Panneau s={s} maj={maj} setS={setS} r={r} bien={bien} poi={poi} />
@@ -647,7 +717,7 @@ function Panneau({
         <summary>Offres en cours (concurrence directe) · {s.offres.length} saisie(s)</summary>
         <p className="note">
           Ajoutez les annonces repérées (Leboncoin, SeLoger, Ouest-France Immo…). Indiquez l&apos;adresse ou la rue pour les placer
-          sur la carte. Elles restent dans votre navigateur et ne sont pas enregistrées.
+          sur la carte. Elles sont gardées dans ce navigateur avec le reste de l&apos;avis, jamais envoyées au serveur.
         </p>
         <div className="grille">
           <label className="champ">

@@ -264,8 +264,10 @@ L'avis part de l'estimation statistique et la complète par ce que les données 
 7. **Environnement** : points d'intérêt OpenStreetMap à moins de 1 km (API Overpass), distances à vol
    d'oiseau, temps à pied avec 30 % de détour à 4,8 km/h.
 
-L'avis s'exporte en PDF par l'impression du navigateur (la carte est capturée en image). Les
-informations saisies et les offres ne sont pas enregistrées. Comme sur la carte des ventes, le numéro
+L'avis s'exporte en PDF par l'impression du navigateur (la carte est capturée en image). La saisie et
+les offres sont enregistrées automatiquement dans le navigateur (localStorage), une par bien
+(adresse, type, surface, pièces) : on reprend l'avis en relançant la même estimation. Rien n'est
+envoyé au serveur ; un bouton efface la saisie. Comme sur la carte des ventes, le numéro
 de rue des ventes DVF n'est pas affiché (CGU DVF).
 
 ## 16. Limites

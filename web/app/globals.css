@@ -152,6 +152,7 @@ table.tableau { width: 100%; border-collapse: collapse; font-size: 13px; }
 
 /* ---------------------------------------------------------------- avis de valeur : saisie */
 .avis-barre { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; }
+.avis-actions { display: flex; gap: 8px; }
 .bouton-secondaire { width: auto; margin-top: 0; background: #fff; color: var(--accent); border: 1px solid var(--accent); }
 .avis-panneau textarea { font-size: 14px; padding: 8px 10px; border: 1px solid var(--bord); border-radius: 8px; color: var(--texte); resize: vertical; }
 .ajustements { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 16px; }
