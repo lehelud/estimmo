@@ -57,6 +57,8 @@ def backtest(ventes: pl.DataFrame, s: Settings = SETTINGS, max_test: int = 800, 
     """`ventes` : ventes nettoyées (avec colonnes DPE éventuelles), toutes dates."""
     if ventes.is_empty():
         return None
+    # ordre déterministe : le résultat ne doit pas dépendre de l'ordre dans lequel les ventes arrivent
+    ventes = ventes.sort(["date", "id_mutation"])
     dmax = ventes["date"].max()
     cutoff = dmax - timedelta(days=int(s.test_mois * 30.44))  # type: ignore[operator]
     train = ventes.filter(pl.col("date") <= cutoff)
@@ -113,26 +115,37 @@ def backtest(ventes: pl.DataFrame, s: Settings = SETTINGS, max_test: int = 800, 
     y = np.log(test["ppm2"].to_numpy())
     from estimateur_dvf.models.intervals import marge_conforme
 
-    # Marges conformes calculées sur la moitié du test, évaluées sur l'autre (honnête)
-    rng = np.random.default_rng(seed)
-    half = rng.random(len(test)) < 0.5
-    marge_comp = marge_conforme(y[half], np.log(test["comp_bas"].to_numpy())[half], np.log(test["comp_haut"].to_numpy())[half], s.alpha_intervalle)
+    # Fourchettes : validation croisée en 2 plis (marge calculée sur un pli, appliquée à l'autre), plis
+    # fixés par l'identifiant de mutation. Les erreurs (MdAPE…) portent sur TOUTES les ventes test :
+    # avec une seule moitié, l'aléa du découpage (±1 pt) suffisait à faire basculer le choix de méthode.
+    pli = (test["id_mutation"].hash(seed=0) % 2 == 0).to_numpy()
+
+    def bornes_croisees(bas: str, haut: str) -> tuple[np.ndarray, np.ndarray, float]:
+        lo, hi = np.log(test[bas].to_numpy()), np.log(test[haut].to_numpy())
+        m = np.empty(len(test))
+        for k in (True, False):
+            m[pli != k] = marge_conforme(y[pli == k], lo[pli == k], hi[pli == k], s.alpha_intervalle)
+        # marge finale (production) : calibrée sur tout le test
+        return np.exp(lo - m), np.exp(hi + m), marge_conforme(y, lo, hi, s.alpha_intervalle)
+
+    c_lo, c_hi, marge_comp = bornes_croisees("comp_bas", "comp_haut")
+    test = test.with_columns(pl.Series("comp_bas_cv", c_lo), pl.Series("comp_haut_cv", c_hi))
     marge_gbm = 0.0
     if has_gbm:
-        marge_gbm = marge_conforme(y[half], np.log(test["gbm_bas"].to_numpy())[half], np.log(test["gbm_haut"].to_numpy())[half], s.alpha_intervalle)
-    test = test.with_columns(pl.Series("_calib", half))
+        g_lo, g_hi, marge_gbm = bornes_croisees("gbm_bas", "gbm_haut")
+        test = test.with_columns(pl.Series("gbm_bas_cv", g_lo), pl.Series("gbm_haut_cv", g_hi))
 
     rows = []
     for nom, seg in _segments(test):
-        ev = seg.filter(~pl.col("_calib"))
+        ev = seg
         if len(ev) < 10:
             continue
         yt = ev["prix"].to_numpy()
         sf = ev["surface"].to_numpy()
-        mc = metriques(yt, ev["comp_ppm2"].to_numpy() * sf, ev["comp_bas"].to_numpy() * sf * np.exp(-marge_comp), ev["comp_haut"].to_numpy() * sf * np.exp(marge_comp))
+        mc = metriques(yt, ev["comp_ppm2"].to_numpy() * sf, ev["comp_bas_cv"].to_numpy() * sf, ev["comp_haut_cv"].to_numpy() * sf)
         rows.append({"segment": nom, "methode": "Comparables", **mc})
         if has_gbm:
-            mg = metriques(yt, ev["gbm_ppm2"].to_numpy() * sf, ev["gbm_bas"].to_numpy() * sf * np.exp(-marge_gbm), ev["gbm_haut"].to_numpy() * sf * np.exp(marge_gbm))
+            mg = metriques(yt, ev["gbm_ppm2"].to_numpy() * sf, ev["gbm_bas_cv"].to_numpy() * sf, ev["gbm_haut_cv"].to_numpy() * sf)
             rows.append({"segment": nom, "methode": "LightGBM", **mg})
         for i, nom_naif in enumerate(naives):
             ok = ev.filter(pl.col(f"naif_{i}").is_not_nan())

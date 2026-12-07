@@ -101,7 +101,9 @@ def charger_zone(
     except Exception as e:  # l'API ADEME peut être indisponible : on continue sans DPE
         log.warning("DPE indisponible : %s", e)
         dpe = pl.DataFrame(schema=dpe_api.SCHEMA)
-    ventes = rapprocher(ventes, dpe, s.matching)
+    # ordre stable des DPE (le rapprochement garde le premier candidat en cas d'égalité)
+    dpe = dpe.sort("numero_dpe") if "numero_dpe" in dpe.columns else dpe
+    ventes = rapprocher(ventes, dpe, s.matching).sort(["date", "id_mutation"])
     # zone réellement couverte par les DPE chargés (l'API renvoie les plus proches d'abord)
     d_v = haversine_m(lat, lon, ventes["lat"].to_numpy(), ventes["lon"].to_numpy())
     couverture = 3_000.0

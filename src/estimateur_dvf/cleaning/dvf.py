@@ -108,7 +108,8 @@ def filtrer(ventes: pl.DataFrame, p: CleaningParams | None = None) -> pl.DataFra
         & ((lp - pl.col("_med")).abs() <= p.mad_k * 1.4826 * pl.col("_mad").clip(lower_bound=0.05))
     )
     df = df.filter((pl.col("_n") < p.min_group_for_local_filter) | local_ok)
-    return df.drop("_n", "_q1", "_q99", "_med", "_mad").sort("date")
+    # tri complet (date puis identifiant) : l'ordre ne dépend pas du multithreading de polars
+    return df.drop("_n", "_q1", "_q99", "_med", "_mad").sort(["date", "id_mutation"])
 
 
 def nettoyer(raw: pl.DataFrame, p: CleaningParams | None = None) -> pl.DataFrame:

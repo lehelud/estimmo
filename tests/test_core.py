@@ -311,3 +311,13 @@ def test_poi_classer() -> None:
     assert r["metro_tram"]["minutes_pied"] == 1
     assert r["ecole"]["n_500m"] == 0 and r["ecole"]["n_1km"] == 1
     assert r["commerce"]["n_500m"] == 1 and r["bus"]["plus_proche"] is None
+
+
+def test_backtest_independant_de_l_ordre() -> None:
+    # même données, ordre différent (ce qui arrive d'une instance à l'autre) -> même décision, mêmes erreurs
+    v = synth(2500)
+    a = backtest(v)
+    b = backtest(v.sample(fraction=1.0, shuffle=True, seed=3))
+    assert a is not None and b is not None
+    assert a.retenir_gbm == b.retenir_gbm and a.marge_gbm == pytest.approx(b.marge_gbm)
+    assert a.tableau["MdAPE"].to_list() == pytest.approx(b.tableau["MdAPE"].to_list())

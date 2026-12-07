@@ -34,6 +34,10 @@ class GBMQuantile:
                 colsample_bytree=self.p.colsample_bytree,
                 verbose=-1,
                 n_jobs=2,
+                # résultats identiques d'une instance à l'autre (même données -> même modèle)
+                random_state=0,
+                deterministic=True,
+                force_row_wise=True,
             )
             m.fit(X, y, feature_name=FEATURES, categorical_feature=cat_idx)
             self.modeles[q] = m
