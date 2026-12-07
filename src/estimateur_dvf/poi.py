@@ -34,15 +34,14 @@ DETOUR = 1.3
 # catégorie -> (libellé, filtres Overpass)
 CATEGORIES: dict[str, tuple[str, list[str]]] = {
     "metro_tram": ("Métro / tram", [
-        'node["railway"="tram_stop"]', 'node["station"="subway"]', 'node["railway"="subway_entrance"]',
-        'node["public_transport"="station"]["subway"="yes"]',
+        'node["railway"="tram_stop"]', 'nwr["station"="subway"]', 'nwr["public_transport"="station"]["subway"="yes"]',
     ]),
     "train": ("Gare", ['node["railway"~"^(station|halt)$"]["station"!="subway"]']),
     "bus": ("Arrêt de bus", ['node["highway"="bus_stop"]']),
     "ecole": ("École / collège / lycée", ['nwr["amenity"~"^(kindergarten|school|college)$"]']),
     "commerce": ("Commerce alimentaire", ['nwr["shop"~"^(supermarket|convenience|bakery|butcher|greengrocer)$"]']),
     "sante": ("Santé", ['nwr["amenity"~"^(doctors|pharmacy|clinic|hospital|dentist)$"]']),
-    "parc": ("Espace vert", ['nwr["leisure"~"^(park|garden)$"]["access"!="private"]']),
+    "parc": ("Espace vert", ['nwr["leisure"="park"]["access"!="private"]']),
 }
 
 
@@ -55,7 +54,7 @@ def _requete(lat: float, lon: float, rayon: int) -> str:
 
 def _categorie(tags: dict[str, str]) -> str | None:
     rw, am, shop, le = tags.get("railway"), tags.get("amenity"), tags.get("shop"), tags.get("leisure")
-    if rw in ("tram_stop", "subway_entrance") or tags.get("station") == "subway" or tags.get("subway") == "yes":
+    if rw == "tram_stop" or tags.get("station") == "subway" or tags.get("subway") == "yes":
         return "metro_tram"
     if rw in ("station", "halt"):
         return "train"
@@ -67,7 +66,7 @@ def _categorie(tags: dict[str, str]) -> str | None:
         return "commerce"
     if am in ("doctors", "pharmacy", "clinic", "hospital", "dentist"):
         return "sante"
-    if le in ("park", "garden"):
+    if le == "park":
         return "parc"
     return None
 
