@@ -49,7 +49,7 @@ def _requete(lat: float, lon: float, rayon: int) -> str:
     parts = []
     for _, filtres in CATEGORIES.values():
         parts += [f"{f}(around:{rayon},{lat:.6f},{lon:.6f});" for f in filtres]
-    return f"[out:json][timeout:20];({''.join(parts)});out center tags 2000;"
+    return f"[out:json][timeout:25];({''.join(parts)});out center tags 2000;"
 
 
 def _categorie(tags: dict[str, str]) -> str | None:
@@ -115,12 +115,17 @@ def _elements(lat_r: float, lon_r: float) -> list[dict[str, Any]]:
     """Éléments OSM autour d'une position arrondie (rayon élargi de 150 m pour couvrir l'arrondi)."""
     q = _requete(lat_r, lon_r, RAYON_M + 150)
     derniere: Exception | None = None
-    with httpx.Client(timeout=20.0, headers={"User-Agent": USER_AGENT}) as c:
+    # IPv4 forcé : depuis le conteneur Vercel, la route IPv6 vers overpass-api.de est injoignable
+    transport = httpx.HTTPTransport(local_address="0.0.0.0", retries=1)
+    with httpx.Client(timeout=25.0, headers={"User-Agent": USER_AGENT}, transport=transport) as c:
         for url in OVERPASS_URLS:
             try:
                 r = c.post(url, data={"data": q})
                 r.raise_for_status()
-                d = r.json()
+                try:
+                    d = r.json()
+                except ValueError as e:  # page HTML d'erreur ou de limitation de débit
+                    raise ValueError(f"réponse non JSON : {r.text[:200]!r}") from e
                 if "elements" not in d:  # réponse d'erreur au format JSON (requête trop lourde, timeout)
                     raise ValueError(d.get("remark", "réponse Overpass sans éléments"))
                 return list(d["elements"])
