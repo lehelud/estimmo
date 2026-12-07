@@ -7,6 +7,7 @@ Sert à l'avis de valeur (section Environnement), pas au modèle de prix.
 
 from __future__ import annotations
 
+import logging
 import math
 from functools import lru_cache
 from typing import Any
@@ -18,6 +19,8 @@ from estimateur_dvf.config import USER_AGENT
 from estimateur_dvf.geo import haversine_m
 
 # serveur principal souvent saturé (502/504/429) : on essaie des miroirs publics dans l'ordre
+log = logging.getLogger("estimateur_dvf.poi")
+
 OVERPASS_URLS = (
     "https://overpass-api.de/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
@@ -123,6 +126,7 @@ def _elements(lat_r: float, lon_r: float) -> list[dict[str, Any]]:
                     raise ValueError(d.get("remark", "réponse Overpass sans éléments"))
                 return list(d["elements"])
             except Exception as e:
+                log.warning("Overpass %s : %s", url, str(e)[:300])
                 derniere = e
     raise RuntimeError(f"Overpass indisponible ({derniere})")
 
