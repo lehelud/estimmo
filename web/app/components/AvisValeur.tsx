@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { MapRef } from "react-map-gl/maplibre";
 import { api } from "@/lib/api";
+import { exporterPdf } from "@/lib/pdf";
 import { dateFr, euros, moisAnnee, nombre, pct } from "@/lib/format";
 import type { Adresse, BienSaisi, Methode, Poi, Resultat, Vente } from "@/lib/types";
 import type { OffrePlacee } from "./CarteAvis";
@@ -393,6 +394,32 @@ export default function AvisValeur({ r, adresse, bien, visible }: Props) {
     return () => clearTimeout(t);
   }, [impression]);
 
+  // ------------------------------------------------ export PDF : fichier téléchargé directement
+  const ecranRef = useRef<HTMLDivElement>(null);
+  const [pdfEnCours, setPdfEnCours] = useState(false);
+  const [erreurPdf, setErreurPdf] = useState<string | null>(null);
+  async function telechargerPdf() {
+    const el = ecranRef.current?.querySelector<HTMLElement>(".avis-document");
+    if (!el) return;
+    setPdfEnCours(true);
+    setErreurPdf(null);
+    try {
+      const jour = new Date().toISOString().slice(0, 10);
+      const nom = adresse.label
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^A-Za-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .toLowerCase()
+        .slice(0, 60);
+      await exporterPdf(el, `avis-de-valeur-${nom}-${jour}.pdf`, `Estimmo · avis de valeur · ${adresse.label} · ${dateFr(jour)}`);
+    } catch (e) {
+      setErreurPdf(`Export PDF impossible : ${e instanceof Error ? e.message : String(e)}. Essayez « Imprimer ».`);
+    } finally {
+      setPdfEnCours(false);
+    }
+  }
+
   const doc = (carte: ReactNode) => (
     <DocumentAvis
       r={r}
@@ -423,10 +450,14 @@ export default function AvisValeur({ r, adresse, bien, visible }: Props) {
             Réinitialiser
           </button>
           <button className="bouton bouton-secondaire" type="button" onClick={imprimer}>
-            🖨️ Exporter en PDF
+            🖨️ Imprimer
+          </button>
+          <button className="bouton" type="button" onClick={telechargerPdf} disabled={pdfEnCours} style={{ width: "auto", marginTop: 0 }}>
+            {pdfEnCours ? "Génération du PDF…" : "📄 Télécharger le PDF"}
           </button>
         </div>
       </div>
+      {erreurPdf && <div className="erreur">{erreurPdf}</div>}
 
       <Panneau s={s} maj={maj} setS={setS} r={r} bien={bien} poi={poi} />
 
@@ -465,7 +496,7 @@ export default function AvisValeur({ r, adresse, bien, visible }: Props) {
       {erreurVentes && <div className="erreur">{erreurVentes}</div>}
       {chargeVentes && <p className="note">Chargement des ventes…</p>}
 
-      <div className="avis-ecran">
+      <div className="avis-ecran" ref={ecranRef}>
         {doc(
           <CarteAvis
             lat={adresse.lat}

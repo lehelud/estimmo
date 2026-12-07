@@ -201,6 +201,12 @@ input.petit { width: 64px; padding: 4px 6px; border: 1px solid var(--bord); bord
 .scenario-prix { font-size: 22px; font-weight: 700; }
 .avis-pied { margin-top: 12px; }
 .avis-impression { display: none; }
+/* capture PDF : document sans cadre, cartes et tableaux en entier */
+.avis-document.export-pdf { border: 0; box-shadow: none; width: 820px; padding: 0; }
+.export-pdf .carte-image { height: auto; display: block; }
+.legende.legende-statique { position: static; flex-direction: row; gap: 14px; box-shadow: none; padding: 4px 0; background: none; }
+.export-pdf .tableau-conteneur { max-height: none; overflow: visible; }
+.export-pdf .tableau th { position: static; }
 
 @media print {
   body.impression-avis > *:not(.avis-impression) { display: none !important; }
