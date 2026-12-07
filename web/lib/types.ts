@@ -88,6 +88,9 @@ export interface Resultat {
     alertes: string[];
     contributions: { variable: string; effet: number }[];
   };
+  methodes: Methode[];
+  marche_local: MarcheLigne[];
+  dependances: { n: number; mediane?: number; p25?: number; p75?: number };
   comparables: Ligne[];
   location: Location;
   tendances: {
@@ -139,3 +142,36 @@ export interface CarteParams {
 export type ReponseCarte =
   | { mode: "points"; ventes: Vente[]; bornes: [number, number] | null; prix_m2_estime: number }
   | { mode: "carreaux"; geojson: { type: "FeatureCollection"; features: { type: "Feature"; geometry: unknown; properties: Record<string, unknown> }[] }; bornes: [number, number] | null };
+
+export interface Methode {
+  code: string;
+  nom: string;
+  description: string;
+  prix: number | null;
+  bas: number | null;
+  haut: number | null;
+  prix_m2: number | null;
+  n: number;
+  fourchette: string;
+  mdape: number | null;
+  retenue: boolean;
+  ecart_retenue: number | null;
+}
+
+export interface MarcheLigne {
+  perimetre: string;
+  prix_m2_12m: number | null;
+  ventes_12m: number;
+  prix_m2_12m_prec: number | null;
+  evol_12m: number | null;
+}
+
+export interface Poi {
+  categorie: string;
+  libelle: string;
+  n_500m: number;
+  n_1km: number;
+  plus_proche: string | null;
+  distance_m: number | null;
+  minutes_pied: number | null;
+}

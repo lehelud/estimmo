@@ -15,6 +15,7 @@ import polars as pl
 
 from estimateur_dvf.config import SETTINGS, Settings
 from estimateur_dvf.features.build import VoisinageRef, construire
+from estimateur_dvf.methodes import NOM_COMMUNE, NOM_CP, NOM_MICRO, RAYON_MICRO_M, mediane_locale
 from estimateur_dvf.models import comparables
 from estimateur_dvf.models.gbm import GBMQuantile
 from estimateur_dvf.models.price_index import PriceIndex
@@ -71,15 +72,28 @@ def backtest(ventes: pl.DataFrame, s: Settings = SETTINGS, max_test: int = 800, 
 
     # --- Niveau 0 : comparables (passé = train uniquement)
     preds = []
+    naives: dict[str, list[float]] = {NOM_MICRO: [], NOM_COMMUNE: [], NOM_CP: []}
+    a_cp = "code_postal" in train.columns
     for row in test.iter_rows(named=True):
         r = comparables.estimer(train, row["lat"], row["lon"], row["type_local"], row["surface"], cutoff, s.comparables)
         preds.append((r.ppm2, r.ppm2_bas, r.ppm2_haut, r.n))
+        # médianes « naïves » de référence (mêmes données passées)
+        for nom, kw in (
+            (NOM_MICRO, {"rayon_m": RAYON_MICRO_M}),
+            (NOM_COMMUNE, {"code_commune": row.get("code_commune")}),
+            (NOM_CP, {"code_postal": row.get("code_postal") if a_cp else None}),
+        ):
+            m = None
+            if any(v is not None for v in kw.values()):
+                m = mediane_locale(train, row["lat"], row["lon"], row["type_local"], cutoff, **kw)  # type: ignore[arg-type]
+            naives[nom].append(m.ppm2 if m else np.nan)
     pc = np.array(preds, dtype=float)
     test = test.with_columns(
         pl.Series("comp_ppm2", pc[:, 0]),
         pl.Series("comp_bas", pc[:, 1]),
         pl.Series("comp_haut", pc[:, 2]),
         pl.Series("comp_n", pc[:, 3]),
+        *[pl.Series(f"naif_{i}", np.array(v, dtype=float)) for i, v in enumerate(naives.values())],
     )
 
     # --- Niveau 1 : GBM
@@ -120,7 +134,12 @@ def backtest(ventes: pl.DataFrame, s: Settings = SETTINGS, max_test: int = 800, 
         if has_gbm:
             mg = metriques(yt, ev["gbm_ppm2"].to_numpy() * sf, ev["gbm_bas"].to_numpy() * sf * np.exp(-marge_gbm), ev["gbm_haut"].to_numpy() * sf * np.exp(marge_gbm))
             rows.append({"segment": nom, "methode": "LightGBM", **mg})
-    tab = pl.DataFrame(rows)
+        for i, nom_naif in enumerate(naives):
+            ok = ev.filter(pl.col(f"naif_{i}").is_not_nan())
+            if len(ok) >= 10:
+                mn = metriques(ok["prix"].to_numpy(), ok[f"naif_{i}"].to_numpy() * ok["surface"].to_numpy())
+                rows.append({"segment": nom, "methode": nom_naif, **mn})
+    tab = pl.DataFrame(rows, infer_schema_length=None)
 
     retenir, motif = False, "Pas assez de ventes pour entraîner le modèle ML : comparables seuls."
     if has_gbm and len(tab):

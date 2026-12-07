@@ -79,6 +79,7 @@ def synth(n: int = 2500, seed: int = 0) -> pl.DataFrame:
             "terrain": np.where(is_m, 400.0, np.nan),
             "a_dependance": rng.random(n) < 0.3,
             "code_commune": "35238",
+            "code_postal": "35000",
             "nom_commune": "X",
             "voie": "V",
             "lat": lat,
@@ -124,6 +125,9 @@ def test_backtest_et_decision() -> None:
     assert ("Ensemble", "LightGBM") in tab
     assert tab[("Ensemble", "Comparables")]["MdAPE"] < 25
     assert 60 < tab[("Ensemble", "LightGBM")]["couverture_80"] <= 100
+    # médianes « naïves » évaluées sur les mêmes ventes test, moins précises que les comparables
+    assert ("Ensemble", "Médiane 500 m") in tab and ("Ensemble", "Médiane commune") in tab
+    assert tab[("Ensemble", "Médiane commune")]["MdAPE"] > tab[("Ensemble", "Comparables")]["MdAPE"]
 
 
 def test_rapprochement() -> None:
@@ -232,3 +236,78 @@ def test_estimer_loyer() -> None:
     assert m is not None and m.loyer == pytest.approx(11.0 * 92) and m.fiabilite == "Bonne"
     assert m.rendement_brut(300_000) == pytest.approx(12 * 11.0 * 92 / 300_000)
     assert estimer_loyer(tables, 2025, "99999", "Maison", 92, 4) is None
+
+
+def test_prix_dependances() -> None:
+    from estimateur_dvf.cleaning.dvf import prix_dependances
+
+    rows = [
+        dict(id_mutation=f"D{i}", date_mutation="2024-05-01", nature_mutation="Vente", valeur_fonciere=12000 + 1000 * i,
+             type_local="Dépendance", code_commune="35238")
+        for i in range(7)
+    ]
+    # deux dépendances vendues ensemble, ou avec un logement : exclues
+    rows += [
+        dict(id_mutation="X", date_mutation="2024-05-01", nature_mutation="Vente", valeur_fonciere=90000, type_local="Dépendance"),
+        dict(id_mutation="X", date_mutation="2024-05-01", nature_mutation="Vente", valeur_fonciere=90000, type_local="Dépendance"),
+        dict(id_mutation="Y", date_mutation="2024-05-01", nature_mutation="Vente", valeur_fonciere=200000, type_local="Appartement"),
+        dict(id_mutation="Y", date_mutation="2024-05-01", nature_mutation="Vente", valeur_fonciere=200000, type_local="Dépendance"),
+    ]
+    d = prix_dependances(_raw(rows))
+    assert d["n"] == 7 and d["mediane"] == 15000
+    assert prix_dependances(_raw(rows[:2]))["n"] == 2  # trop peu : pas de médiane
+    assert "mediane" not in prix_dependances(_raw(rows[:2]))
+
+
+def _zone_synth():
+    from estimateur_dvf.config import SETTINGS
+    from estimateur_dvf.models.gbm import GBMQuantile
+    from estimateur_dvf.pipeline import Zone
+
+    v = synth(3000)
+    bt = backtest(v)
+    idx = PriceIndex.fit(v)
+    va = idx.actualiser(v)
+    ref = VoisinageRef.from_ventes(va)
+    X = construire(va, ref, SETTINGS.gbm.k_voisins, exclure_soi=True)
+    gbm = GBMQuantile(SETTINGS.gbm).fit(X, np.log(va["ppm2"].to_numpy()))
+    return Zone(48.11, -1.68, ["35238"], va, idx, ref, {}, pl.DataFrame(), 3000.0, bt, gbm, [2021], {"n": 0.0})
+
+
+def test_prix_par_methode_et_marche_local() -> None:
+    from estimateur_dvf.methodes import marche_local, prix_par_methode
+    from estimateur_dvf.pipeline import Bien, estimer_bien
+
+    z = _zone_synth()
+    b = Bien(48.11, -1.68, "Appartement", 60, 3, etiquette_dpe="D")
+    est = estimer_bien(z, b)
+    lignes = {li["code"]: li for li in prix_par_methode(z, b, est)}
+    assert {"comparables", "gbm", "mediane_micro", "mediane_commune"} <= set(lignes)
+    assert "mediane_cp" not in lignes  # même périmètre que la commune dans les données synthétiques
+    assert sum(li["retenue"] for li in lignes.values()) == 1
+    retenue = next(li for li in lignes.values() if li["retenue"])
+    assert retenue["prix"] == pytest.approx(est.prix)  # la méthode retenue redonne le prix affiché
+    for li in lignes.values():
+        assert li["prix"] is None or (li["bas"] <= li["prix"] <= li["haut"] and 100_000 < li["prix"] < 400_000)
+    assert lignes["mediane_commune"]["mdape"] is not None
+    ml = marche_local(z, 48.11, -1.68, "Appartement")
+    assert [r["perimetre"][:5] for r in ml] == ["Micro", "Commu", "Code "]
+    assert all(r["ventes_12m"] > 0 for r in ml)
+    assert ml[1]["ventes_12m"] >= ml[0]["ventes_12m"]  # la commune englobe le micro-secteur
+
+
+def test_poi_classer() -> None:
+    from estimateur_dvf.poi import classer
+
+    els = [
+        {"type": "node", "lat": 48.1105, "lon": -1.68, "tags": {"railway": "tram_stop", "name": "Gares"}},
+        {"type": "node", "lat": 48.1106, "lon": -1.68, "tags": {"railway": "tram_stop", "name": "Gares"}},  # autre quai
+        {"type": "way", "center": {"lat": 48.115, "lon": -1.68}, "tags": {"amenity": "school", "name": "École"}},
+        {"type": "node", "lat": 48.11, "lon": -1.681, "tags": {"shop": "bakery"}},
+        {"type": "node", "lat": 48.11, "lon": -1.68, "tags": {"amenity": "bench"}},
+    ]
+    r = {c["categorie"]: c for c in classer(els, 48.11, -1.68)}
+    assert r["metro_tram"]["n_1km"] == 1 and r["metro_tram"]["distance_m"] == pytest.approx(56, abs=2)
+    assert r["metro_tram"]["minutes_pied"] == 1
+    assert r["ecole"]["n_500m"] == 0 and r["ecole"]["n_1km"] == 1
+    assert r["commerce"]["n_500m"] == 1 and r["bus"]["plus_proche"] is None

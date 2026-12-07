@@ -142,3 +142,76 @@ table.tableau { width: 100%; border-collapse: collapse; font-size: 13px; }
   .zone-carte { height: 420px; }
   .deux-colonnes { grid-template-columns: 1fr; }
 }
+
+/* ---------------------------------------------------------------- prix par méthode */
+.tableau.methodes tr.retenue td { background: #eef7f5; }
+.plage { position: relative; height: 14px; background: #f1f3f6; border-radius: 7px; margin: 4px 0; }
+.plage-barre { position: absolute; top: 3px; height: 8px; background: #9cc3dd; border-radius: 4px; }
+.plage-point { position: absolute; top: 1px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; }
+.plage-ref { position: absolute; top: -2px; width: 2px; height: 18px; margin-left: -1px; background: #111; }
+
+/* ---------------------------------------------------------------- avis de valeur : saisie */
+.avis-barre { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; }
+.bouton-secondaire { width: auto; margin-top: 0; background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+.avis-panneau textarea { font-size: 14px; padding: 8px 10px; border: 1px solid var(--bord); border-radius: 8px; color: var(--texte); resize: vertical; }
+.ajustements { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 16px; }
+.ajustement { display: flex; align-items: center; gap: 8px; }
+.ajustement .case { flex: 1; }
+input.petit { width: 64px; padding: 4px 6px; border: 1px solid var(--bord); border-radius: 6px; text-align: right; }
+.puces-suggestion { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.puce { border: 1px solid var(--bord); background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+.puce.plus { border-color: #9bd3cb; color: #1d6f65; }
+.puce.moins { border-color: #f2b8a8; color: #a23d24; }
+.liste-offres { list-style: none; padding: 0; font-size: 14px; }
+.liste-offres li { display: flex; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid #eef0f3; }
+.liste-offres button { margin-left: auto; border: 1px solid var(--bord); background: #fff; border-radius: 6px; font-size: 12px; padding: 2px 8px; }
+.avis-filtres { margin-top: 12px; }
+
+/* ---------------------------------------------------------------- avis de valeur : document */
+.avis-document { border: 1px solid var(--bord); border-radius: var(--rayon); padding: 20px 24px; background: #fff; margin-top: 8px; }
+.avis-entete { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 2px solid var(--accent); padding-bottom: 12px; margin-bottom: 8px; }
+.avis-entete h2 { margin: 2px 0 4px; font-size: 20px; }
+.avis-surtitre { text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; color: var(--accent); font-weight: 700; }
+.avis-prix-cle { text-align: right; }
+.avis-prix { font-size: 28px; font-weight: 700; color: var(--accent); }
+.avis-section { padding: 10px 0 6px; border-bottom: 1px solid #eef0f3; }
+.avis-section h3 { font-size: 17px; margin: 6px 0 10px; color: var(--accent); }
+.avis-section h4 { font-size: 14px; margin: 12px 0 6px; }
+.fiche-liste { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; font-size: 14px; }
+.fiche-liste dt { font-size: 12px; color: var(--texte-doux); }
+.fiche-liste dd { margin: 0; font-weight: 500; }
+.sans-puce { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+.sans-puce li { padding: 2px 0; }
+.liste-plus li::marker { content: "+  "; color: var(--positif); font-weight: 700; }
+.liste-moins li::marker { content: "−  "; color: var(--negatif); font-weight: 700; }
+.synthese-carte { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.synthese-carte > div { display: flex; flex-direction: column; gap: 2px; background: #f6f9fb; border: 1px solid var(--bord); border-radius: 8px; padding: 8px 12px; }
+.synthese-carte strong { font-size: 20px; }
+.avis-carte { height: 440px; }
+.pastille { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+.avis-tableau { max-height: none; margin: 8px 0; }
+.carte-image { width: 100%; border: 1px solid var(--bord); border-radius: 8px; }
+.tableau.decomposition { max-width: 640px; }
+.tableau.decomposition td { white-space: normal; }
+.tableau.decomposition tr.total td { font-weight: 700; font-size: 15px; border-top: 2px solid var(--texte); }
+.scenarios { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 12px 0 6px; }
+.scenario { border: 1px solid var(--bord); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+.scenario.cible { border: 2px solid var(--accent); background: var(--accent-clair); }
+.scenario-prix { font-size: 22px; font-weight: 700; }
+.avis-pied { margin-top: 12px; }
+.avis-impression { display: none; }
+
+@media print {
+  body.impression-avis > *:not(.avis-impression) { display: none !important; }
+  body.impression-avis .avis-impression { display: block; }
+  body.impression-avis { background: #fff; }
+  .avis-impression .avis-document { border: 0; padding: 0; margin: 0; font-size: 12px; }
+  .avis-impression .avis-section h3, .avis-impression .avis-section h4 { break-after: avoid; }
+  .avis-impression .avis-entete, .avis-impression .carte-image, .avis-impression .tableau.decomposition { break-inside: avoid; }
+  .avis-impression .tableau-conteneur { overflow: visible; max-height: none; border: 0; }
+  .avis-impression .tableau th { position: static; }
+  .avis-impression tr, .avis-impression .scenario, .avis-impression .synthese-carte { break-inside: avoid; }
+  .avis-impression a { color: inherit; }
+  .avis-impression .carte-image { max-height: 360px; object-fit: cover; }
+  @page { size: A4; margin: 14mm 12mm; }
+}

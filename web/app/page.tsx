@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { euros, moisAnnee, pct } from "@/lib/format";
 import type { Adresse, BienSaisi, Options, Resultat } from "@/lib/types";
+import AvisValeur from "./components/AvisValeur";
 import Formulaire from "./components/Formulaire";
+import { OngletMethodes } from "./components/Methodes";
 import { Methode, OngletFiabilite, OngletLocation, OngletPrix, OngletTendances } from "./components/Onglets";
 import { Metrique, Plie } from "./components/Ui";
 
@@ -17,6 +19,8 @@ const CarteVentes = dynamic(() => import("./components/CarteVentes"), {
 
 const ONGLETS = [
   ["carte", "🗺️ Ventes autour"],
+  ["methodes", "🧮 Prix par méthode"],
+  ["avis", "📄 Avis de valeur"],
   ["location", "🔑 Location"],
   ["prix", "📊 Ce qui fait le prix"],
   ["tendances", "📈 Tendances récentes"],
@@ -110,6 +114,17 @@ export default function Accueil() {
             {onglet === "carte" && (
               <CarteVentes adresse={res.adresse} bien={res.bien} prixM2Estime={e.prix_m2} comparables={res.r.comparables} />
             )}
+            {onglet === "methodes" && <OngletMethodes r={res.r} />}
+            {/* l'avis reste monté quand on change d'onglet : la saisie n'est pas perdue */}
+            <div style={{ display: onglet === "avis" ? "block" : "none" }}>
+              <AvisValeur
+                key={`${res.adresse.label}-${JSON.stringify(res.bien)}-${res.r.estimation.prix}`}
+                r={res.r}
+                adresse={res.adresse}
+                bien={res.bien}
+                visible={onglet === "avis"}
+              />
+            </div>
             {onglet === "location" && <OngletLocation r={res.r} bien={res.bien} />}
             {onglet === "prix" && <OngletPrix r={res.r} />}
             {onglet === "tendances" && <OngletTendances r={res.r} bien={res.bien} />}

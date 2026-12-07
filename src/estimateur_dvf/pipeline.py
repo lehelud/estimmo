@@ -17,7 +17,7 @@ from datetime import date, timedelta
 import numpy as np
 import polars as pl
 
-from estimateur_dvf.cleaning.dvf import nettoyer, statistiques
+from estimateur_dvf.cleaning.dvf import nettoyer, prix_dependances, statistiques
 from estimateur_dvf.config import DEPARTEMENTS_EXCLUS, SETTINGS, Settings
 from estimateur_dvf.evaluation.backtest import ResultatBacktest, backtest
 from estimateur_dvf.features.build import FEATURES, LIBELLES, VoisinageRef, bien_frame, construire
@@ -54,6 +54,7 @@ class Zone:
     bt: ResultatBacktest | None
     gbm: GBMQuantile | None
     annees: list[int] = field(default_factory=list)
+    dependances: dict[str, float] = field(default_factory=dict)
 
     @property
     def date_ref(self) -> date:
@@ -90,6 +91,7 @@ def charger_zone(
     if ventes.is_empty():
         raise HorsCouverture("Aucune vente exploitable trouvée dans DVF autour de cette adresse.")
     stats = statistiques(raw, ventes)
+    dependances = prix_dependances(raw)
     if len(ventes) > MAX_VENTES_ZONE:
         d = haversine_m(lat, lon, ventes["lat"].to_numpy(), ventes["lon"].to_numpy())
         ventes = ventes.with_columns(pl.Series("_d", d)).sort("_d").head(MAX_VENTES_ZONE).drop("_d").sort("date")
@@ -116,7 +118,7 @@ def charger_zone(
     if len(ventes) >= s.gbm.min_train:
         X = construire(ventes, ref, s.gbm.k_voisins, exclure_soi=True)
         gbm = GBMQuantile(s.gbm).fit(X, np.log(ventes["ppm2"].to_numpy()))
-    return Zone(lat, lon, communes, ventes, index, ref, stats, taux, couverture, bt, gbm, annees)
+    return Zone(lat, lon, communes, ventes, index, ref, stats, taux, couverture, bt, gbm, annees, dependances)
 
 
 @dataclass
@@ -153,6 +155,11 @@ class Estimation:
     effet_dpe: float | None
     alertes: list[str]
     ids_comparables: list[str] = field(default_factory=list)
+    # fourchettes de chaque méthode (pour l'affichage « prix par méthode »)
+    comparables_bas: float | None = None
+    comparables_haut: float | None = None
+    gbm_bas: float | None = None
+    gbm_haut: float | None = None
 
 
 def _arrondi(x: float, pas: float) -> float:
@@ -199,7 +206,7 @@ def estimer_bien(zone: Zone, b: Bien, s: Settings = SETTINGS) -> Estimation:
 
     contrib: dict[str, float] = {}
     effet_dpe = None
-    prix_g = None
+    prix_g = glo_e = ghi_e = None
     prix, lo, hi = prix_c, lo_c, hi_c
     if zone.gbm is not None:
         # le bien est daté du lendemain de la dernière vente connue : toute la base est « passée »
@@ -211,6 +218,8 @@ def estimer_bien(zone: Zone, b: Bien, s: Settings = SETTINGS) -> Estimation:
         glo, gmid, ghi = zone.gbm.predict(X)
         m_g = zone.bt.marge_gbm if zone.bt else 0.0
         prix_g = float(math.exp(gmid[0]) * b.surface)
+        glo_e = float(math.exp(glo[0] - m_g) * b.surface)
+        ghi_e = float(math.exp(ghi[0] + m_g) * b.surface)
         par_var, _, _ = zone.gbm.contributions(X)
         contrib = {LIBELLES.get(k, k): v for k, v in par_var.items() if k in LIBELLES}
         # Effet DPE / chauffage : prédiction avec les infos DPE vs sans (inconnues)
@@ -220,9 +229,7 @@ def estimer_bien(zone: Zone, b: Bien, s: Settings = SETTINGS) -> Estimation:
                 X0[:, FEATURES.index(c)] = np.nan
             effet_dpe = float(math.exp(gmid[0] - zone.gbm.predict(X0)[1][0]) - 1)
         if zone.methode == "LightGBM":
-            prix = prix_g
-            lo = math.exp(glo[0] - m_g) * b.surface
-            hi = math.exp(ghi[0] + m_g) * b.surface
+            prix, lo, hi = prix_g, glo_e, ghi_e
         elif effet_dpe is not None:
             # Comparables retenus : le ML sert seulement à ajuster l'effet DPE/chauffage
             k = 1 + effet_dpe
@@ -243,6 +250,7 @@ def estimer_bien(zone: Zone, b: Bien, s: Settings = SETTINGS) -> Estimation:
         date_ref=d_ref, comparables=anonymiser(rc.comparables), prix_comparables=prix_c,
         prix_gbm=prix_g, contributions=contrib, effet_dpe=effet_dpe, alertes=alertes,
         ids_comparables=rc.comparables["id_mutation"].to_list() if len(rc.comparables) else [],
+        comparables_bas=lo_c, comparables_haut=hi_c, gbm_bas=glo_e, gbm_haut=ghi_e,
     )
     # Suivi (§5) : journal sans donnée personnelle (pas d'adresse, position au carreau H3 large)
     log.info(json.dumps({

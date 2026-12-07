@@ -32,6 +32,11 @@ Spécification : [docs/SPEC_estimateur_immobilier_DVF.md](docs/SPEC_estimateur_i
 10. **Loyer estimé** (onglet *Location*) à partir de la Carte des loyers du ministère du Logement,
    ajusté à la surface, avec fourchette et rendement locatif brut.
 11. **Tendances récentes** : prix/m² et volume sur 12 mois vs 12 mois précédents, indice 1 an / 3 ans, part des DPE F-G.
+12. **Prix par méthode** : comparables, LightGBM, comparables ajustés DPE, médianes 500 m / commune / code postal,
+   côte à côte avec leur fourchette et leur erreur médiane en validation temporelle.
+13. **Avis de valeur** exportable en PDF : fiche du bien, annexes valorisées (extérieurs, stationnement indépendant
+   ou en enfilade, cave, extension), ajustements qualitatifs, carte des ventes DVF et des offres en cours saisies,
+   points d'intérêt OpenStreetMap, micro-secteur vs commune vs code postal, scénarios net vendeur / FAI / acte en main.
 
 Contraintes DVF (§6) : aucun nom, aucun numéro de rue (seulement la voie), ventes limitées au voisinage du bien ;
 pas d'export ; `noindex` (meta dans l'app Streamlit, en-tête `X-Robots-Tag` + `robots.txt` sur l'API).
@@ -65,7 +70,7 @@ Deux versions en ligne, alimentées par le même code (`src/estimateur_dvf`) :
 **Vercel** (https://estimmo-pearl.vercel.app), même architecture que CapVisite, en *Services* Vercel (bêta) :
 
 - `web/` : site Next.js (formulaire, carte MapLibre cliquable, onglets) ;
-- `api/index.py` : API FastAPI (`/api/geocode`, `/api/dpe`, `/api/estimation`, `/api/carte`, `/api/methode`),
+- `api/index.py` : API FastAPI (`/api/geocode`, `/api/dpe`, `/api/estimation`, `/api/carte`, `/api/poi`, `/api/methode`),
   servie en **conteneur** (`api/Dockerfile.vercel`) car LightGBM a besoin de `libgomp`, absente du runtime Python standard ;
 - `vercel.json` : `/api/*` vers l'API, le reste vers le site ; région `cdg1` (Paris).
   Chaque push sur `main` redéploie.
@@ -107,4 +112,4 @@ tests/
   pas à la date du jour.
 - L'effet du DPE/chauffage est une **association** statistique, pas l'effet d'une rénovation.
 
-Sources : DVF (DGFiP / Etalab), DPE (ADEME, licence Etalab), Carte des loyers (ministère du Logement), Géoplateforme (IGN), geo.api.gouv.fr.
+Sources : DVF (DGFiP / Etalab), DPE (ADEME, licence Etalab), OpenStreetMap (Overpass), Carte des loyers (ministère du Logement), Géoplateforme (IGN), geo.api.gouv.fr.

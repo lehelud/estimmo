@@ -24,6 +24,7 @@ COLONNES = {
     "nature_mutation": pl.Utf8,
     "valeur_fonciere": pl.Float64,
     "adresse_nom_voie": pl.Utf8,
+    "code_postal": pl.Utf8,
     "code_commune": pl.Utf8,
     "nom_commune": pl.Utf8,
     "code_departement": pl.Utf8,

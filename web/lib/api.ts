@@ -1,6 +1,6 @@
 // Client de l'API Estimmo. Le navigateur n'appelle que nos routes /api/* (même origine).
 
-import type { Adresse, BienSaisi, CarteParams, Dpe, Options, ReponseCarte, Resultat } from "./types";
+import type { Adresse, BienSaisi, CarteParams, Dpe, Options, Poi, ReponseCarte, Resultat } from "./types";
 
 export class ErreurApi extends Error {
   constructor(public statut: number, message: string) {
@@ -35,6 +35,8 @@ export const api = {
   geocode: (q: string, signal?: AbortSignal) => json<Adresse[]>(`/api/geocode?q=${encodeURIComponent(q)}`, { signal }),
   dpe: (id_ban: string) => json<Dpe[]>(`/api/dpe?id_ban=${encodeURIComponent(id_ban)}`),
   methode: () => json<{ markdown: string }>("/api/methode"),
+  poi: (lat: number, lon: number) =>
+    json<{ source: string; rayon_m: number; categories: Poi[] }>(`/api/poi?lat=${lat}&lon=${lon}`),
   estimation: (adresse: Adresse, bien: BienSaisi) => json<Resultat>("/api/estimation", post({ adresse, bien })),
   carte: (adresse: Adresse, bien: BienSaisi, p: CarteParams) =>
     json<ReponseCarte>("/api/carte", post({ adresse, bien, ...p })),

@@ -220,7 +220,55 @@ compte moins de 30 annonces, ou si l'intervalle est très large. Les millésimes
 entre eux (le découpage en mailles change chaque année). La source ignore l'étage, l'état, le DPE et le
 meublé, et les loyers d'annonce sont en général un peu supérieurs aux loyers des baux en cours.
 
-## 14. Limites
+## 14. Prix par méthode (onglet *Prix par méthode*)
+
+Pour le même bien, l'application montre ce que donne chaque méthode :
+
+| Méthode | Calcul | Fourchette |
+|---|---|---|
+| Comparables pondérés | §6 | 80 %, calibrée |
+| Comparables ajustés DPE / chauffage | comparables × effet DPE estimé par LightGBM (si comparables retenus et DPE saisi) | 80 %, calibrée |
+| LightGBM | §7 | 80 %, calibrée |
+| Médiane 500 m | prix/m² médian actualisé des ventes du même type à moins de 500 m sur 24 mois × surface | écart interquartile |
+| Médiane commune / code postal | idem sur la commune ou le code postal de la vente la plus proche | écart interquartile |
+
+Les trois médianes sont ce que font beaucoup d'estimations en ligne. Elles sont évaluées dans la même
+validation temporelle que les comparables et LightGBM (§8) : leur **erreur médiane** figure dans le
+tableau, et dans l'onglet *Fiabilité*. Elles ne sont jamais retenues comme méthode principale.
+
+## 15. Avis de valeur (onglet *Avis de valeur*)
+
+L'avis part de l'estimation statistique et la complète par ce que les données ouvertes ne voient pas.
+
+1. **Valeur socle** = surface Carrez (ou habitable) × prix/m² de la méthode choisie (par défaut la
+   méthode retenue).
+2. **Annexes** :
+   - terrasse, balcon / loggia, jardin privatif d'appartement, potentiel d'extension :
+     surface × pondération (par défaut 40 %, 25 %, 10 %, 30 %) × prix/m² du socle ;
+   - stationnement : nombre × valeur d'une place × coefficient de type (sous-sol 1 ; box 1,15 ;
+     aérien 0,6) × 0,8 si les places sont en enfilade. Valeur d'une place par défaut : prix médian
+     des **dépendances vendues seules** dans le secteur sur 3 ans (DVF ne distingue pas parking, box
+     et cave), sinon 12 000 € ;
+   - cave : forfait (4 000 € par défaut).
+3. **Ajustements qualitatifs** (dernier étage, vue, état, vis-à-vis, travaux…) : pourcentages
+   appliqués au socle seulement, total borné à ±25 %. Ce sont des **repères usuels**, pas des effets
+   mesurés : ces caractéristiques ne figurent dans aucune base ouverte.
+4. **Scénarios** : prix cible = socle + ajustements + annexes ; bas et haut = cible ∓ 4 % (réglable).
+   FAI = net vendeur × (1 + honoraires) ; acte en main = FAI + frais de notaire (7,5 % du net vendeur
+   par défaut, ancien). Comparaison possible avec un programme neuf (frais réduits à 2,5 %).
+5. **Micro-secteur vs commune** : prix/m² médian brut des 12 derniers mois et évolution sur un an,
+   à 500 m, dans la commune et dans le code postal.
+6. **Carte des comparables** : ventes DVF des 24 derniers mois (rayon, surface ± %, typologie
+   réglables) et offres en cours saisies par l'utilisateur, avec le prix/m² médian de chacune.
+   L'écart offres / ventes sert d'indicateur approché de la marge de négociation.
+7. **Environnement** : points d'intérêt OpenStreetMap à moins de 1 km (API Overpass), distances à vol
+   d'oiseau, temps à pied avec 30 % de détour à 4,8 km/h.
+
+L'avis s'exporte en PDF par l'impression du navigateur (la carte est capturée en image). Les
+informations saisies et les offres ne sont pas enregistrées. Comme sur la carte des ventes, le numéro
+de rue des ventes DVF n'est pas affiché (CGU DVF).
+
+## 16. Limites
 
 - l'outil ne connaît ni l'état, ni l'étage, ni la vue, ni l'extérieur, ni les nuisances ;
 - la surface DVF (surface réelle bâtie) n'est pas toujours la surface habitable saisie ;

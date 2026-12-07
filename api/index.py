@@ -8,6 +8,7 @@ Routes :
   POST /api/estimation         estimation + location + tendances + fiabilité (tout ce qu'affichent les onglets)
   POST /api/carte              ventes autour du bien (points ou carreaux H3) pour la carte
   GET  /api/methode            méthode détaillée (docs/METHODE.md)
+  GET  /api/poi?lat=&lon=      points d'intérêt à moins de 1 km (OpenStreetMap / Overpass), pour l'avis de valeur
 
 Le secteur (ventes DVF, DPE, modèle) est mis en cache en mémoire par instance : la carte réutilise le
 secteur chargé par l'estimation. Si la requête tombe sur une autre instance, le secteur est rechargé.
@@ -40,7 +41,9 @@ from estimateur_dvf.ingestion import dpe as dpe_api  # noqa: E402
 from estimateur_dvf.ingestion.geocodage import geocoder  # noqa: E402
 from estimateur_dvf.loyers import LIBELLE as LIBELLE_LOYER  # noqa: E402
 from estimateur_dvf.loyers import estimer_loyer, loyers_voisins, telecharger_tables  # noqa: E402
+from estimateur_dvf.methodes import marche_local, prix_par_methode  # noqa: E402
 from estimateur_dvf.pipeline import Bien, Estimation, HorsCouverture, Zone, charger_zone, estimer_bien, historique  # noqa: E402
+from estimateur_dvf.poi import points_interet  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 log = logging.getLogger("estimmo.api")
@@ -204,6 +207,17 @@ def dpe(id_ban: str) -> list[dict]:
     return _lignes(d.head(30))
 
 
+@app.get("/api/poi")
+def poi(lat: float, lon: float) -> dict:
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise HTTPException(422, "Coordonnées invalides.")
+    try:
+        return {"source": "OpenStreetMap (Overpass)", "rayon_m": 1000, "categories": points_interet(lat, lon)}
+    except Exception as e:  # Overpass est souvent saturé : l'avis s'affiche sans cette section
+        log.warning("POI indisponibles : %s", e)
+        raise HTTPException(503, "Points d'intérêt OpenStreetMap indisponibles pour le moment.") from e
+
+
 @app.get("/api/methode")
 def methode() -> dict:
     try:
@@ -294,6 +308,9 @@ def estimation(corps: EstimationIn) -> dict:
                 if abs(math.exp(v) - 1) >= 0.002
             ],
         },
+        "methodes": _propre(prix_par_methode(z, b, est)),
+        "marche_local": _propre(marche_local(z, a.lat, a.lon, b.type_local)),
+        "dependances": _propre(z.dependances),
         "comparables": _lignes(est.comparables.drop("carreau_h3") if "carreau_h3" in est.comparables.columns else est.comparables),
         "location": _bloc_loyer(corps, z, est),
         "tendances": {
