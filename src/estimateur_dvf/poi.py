@@ -17,7 +17,13 @@ import numpy as np
 from estimateur_dvf.config import USER_AGENT
 from estimateur_dvf.geo import haversine_m
 
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+# serveur principal souvent saturé (502/504/429) : on essaie des miroirs publics dans l'ordre
+OVERPASS_URLS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+)
 RAYON_M = 1_000
 VITESSE_M_MIN = 80.0
 DETOUR = 1.3
@@ -105,10 +111,20 @@ def classer(elements: list[dict[str, Any]], lat: float, lon: float) -> list[dict
 @lru_cache(maxsize=64)
 def _elements(lat_r: float, lon_r: float) -> list[dict[str, Any]]:
     """Éléments OSM autour d'une position arrondie (rayon élargi de 150 m pour couvrir l'arrondi)."""
-    with httpx.Client(timeout=25.0, headers={"User-Agent": USER_AGENT}) as c:
-        r = c.post(OVERPASS_URL, data={"data": _requete(lat_r, lon_r, RAYON_M + 150)})
-        r.raise_for_status()
-        return list(r.json().get("elements", []))
+    q = _requete(lat_r, lon_r, RAYON_M + 150)
+    derniere: Exception | None = None
+    with httpx.Client(timeout=20.0, headers={"User-Agent": USER_AGENT}) as c:
+        for url in OVERPASS_URLS:
+            try:
+                r = c.post(url, data={"data": q})
+                r.raise_for_status()
+                d = r.json()
+                if "elements" not in d:  # réponse d'erreur au format JSON (requête trop lourde, timeout)
+                    raise ValueError(d.get("remark", "réponse Overpass sans éléments"))
+                return list(d["elements"])
+            except Exception as e:
+                derniere = e
+    raise RuntimeError(f"Overpass indisponible ({derniere})")
 
 
 def points_interet(lat: float, lon: float) -> list[dict[str, Any]]:
